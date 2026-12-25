@@ -53,6 +53,9 @@ a network without a way out, and a check on GitHub tries to get out on every pus
   action and then the change of state it causes. The database keeps both; the screen tells it once.
 - *A crash was impossible to show.* With rules an investigation takes less than a second, so nobody can
   stop the Worker halfway by hand. An optional pause between the reads makes it watchable.
+- *"58 s ago" stayed "58 s ago".* The page redraws a list only when its data changes, and time passing is
+  not a change in the data. It showed up when rehearsing the demo, on a screen where nothing happened for
+  half a minute. Ages are now updated on their own.
 
 **Checked by**
 

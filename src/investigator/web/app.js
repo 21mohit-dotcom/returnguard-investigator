@@ -2,7 +2,7 @@
 
 import * as activity from "./activity.js";
 import { forgetKey, get, hasKey, setKey } from "./api.js";
-import { ago, draw, el } from "./dom.js";
+import { ago, draw, el, updateAges } from "./dom.js";
 import * as permissions from "./permissions.js";
 import * as versions from "./versions.js";
 import { LEVELS } from "./words.js";
@@ -46,6 +46,7 @@ export async function refresh() {
     else if (screen === "versions") await versions.show(main);
     else if (screen === "permissions") await permissions.show(main);
     else await work.show(main, caseId, data);
+    updateAges(main, data.now);
     if (notice.dataset.kind === "offline") say("");
   } catch (error) {
     if (error.status === 401) {

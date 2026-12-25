@@ -1,7 +1,7 @@
 // The queue on the left, one case on the right.
 
 import { get, post } from "./api.js";
-import { ago, clock, day, draw, el, money } from "./dom.js";
+import { age, clock, day, draw, el, money } from "./dom.js";
 import { act } from "./app.js";
 import { describe, OUTCOMES, SOURCES, STATES, tell } from "./words.js";
 
@@ -66,7 +66,7 @@ function row(c, selected, now) {
       el("span", { class: "id" }, c.transaction_id),
       el("span", { class: "amount" }, money(c.exposure_inr)),
       el("span", { class: "what" }, inShort(c)),
-      el("span", { class: "when" }, ago(c.closed_at ?? c.opened_at, now)),
+      age(c.closed_at ?? c.opened_at, now),
     ),
   );
 }

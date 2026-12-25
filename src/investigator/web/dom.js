@@ -47,3 +47,12 @@ export function ago(moment, now) {
   if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`;
   return `${Math.round(seconds / 86400)} days ago`;
 }
+
+// "5 s ago" goes out of date while its data stays the same, so draw() would never touch it again.
+export function age(moment, now) {
+  return el("span", { class: "when", "data-since": moment }, ago(moment, now));
+}
+
+export function updateAges(parent, now) {
+  for (const node of parent.querySelectorAll("[data-since]")) node.textContent = ago(node.dataset.since, now);
+}
