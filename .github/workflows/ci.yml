@@ -49,12 +49,16 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        split: [dev, heldout]
+        include:
+          - { split: dev, versions: rules-v1 rules-v2 }
+          - { split: heldout, versions: rules-v1 rules-v2 }
+          - { split: dev, versions: rules-v2 precedents-v1 }
+          - { split: heldout-3, versions: rules-v2 precedents-v1 }
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
       - run: docker compose up --detach --wait db
-      - run: uv run --frozen python -m evaluation.compare --split ${{ matrix.split }} --check
+      - run: uv run --frozen python -m evaluation.compare ${{ matrix.versions }} --split ${{ matrix.split }} --check
 
   rehearsal:
     name: The language-model versions, with stand-in answers
@@ -74,6 +78,7 @@ jobs:
       - run: docker compose up --build --detach
       - run: uv run --frozen python scripts/demo.py
       - run: uv run --frozen python scripts/demo_versions.py
+      - run: uv run --frozen python scripts/demo_autonomy.py
       - if: failure()
         run: docker compose logs
 

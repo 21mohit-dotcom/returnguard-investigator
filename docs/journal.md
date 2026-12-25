@@ -2,6 +2,31 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 26 December 2026: earning freedom, and learning from closed cases
+
+**Goal.** Make level 3 something the Worker can earn, and let it use what humans decided before.
+
+**What changed from the plan**
+
+| Plan | Now | Why |
+|---|---|---|
+| A human sets level 3 whenever they like | It is refused without a record | Anyone could give the freedom away on the first day |
+| Text embeddings to find similar cases | Eleven numbers from our own records | The text comes from customers, who could then pick their own precedents |
+| Show similar cases to the reviewer only | Also a version that uses them | Whether they help can be measured, so it was |
+
+**What broke**
+
+- *Every adverse scenario failed for the new version at first.* The normal outcomes came from a Worker with
+  a past, and the scenarios started without one. Both now start from a copy of the same database.
+- *The full test run hung, while every file passed alone.* A new test file started a Worker that kept
+  running, and it took the cases of the crash tests that came after it. The crash tests now go first.
+
+**Checked by**
+
+- `heldout-3`, run once after the design was committed: 94% right calls against 82%.
+- Attacks with the Worker's own database login: reading which cases are checked, answering a check,
+  changing a stored vector, and clearing a case while ten checks are waiting. All refused.
+
 ## 26 December 2026: a dashboard about the Worker, not about risk
 
 **Goal.** Let someone who has never seen the project follow the Worker's whole job on a screen.

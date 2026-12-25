@@ -98,7 +98,7 @@ function earned({ gates, checks }, now) {
       ),
     ),
     (clears || looked > 0) &&
-      el("p", {}, `Of the cases it cleared alone, humans have checked ${looked} and found ${checks.disagreed} wrong. ${checks.waiting} more are waiting for a check. At 10 the Worker stops clearing.`),
+      el("p", {}, `Of the cases it cleared alone, humans have checked ${looked} and found ${checks.disagreed} wrong. Still waiting for a check: ${checks.waiting}. At 10 the Worker stops clearing.`),
   );
 }
 

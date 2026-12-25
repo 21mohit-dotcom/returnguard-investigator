@@ -101,4 +101,6 @@ these limits sit outside the assessment.
 | `worker_settings` | kill switch and autonomy level, with history | read |
 | `releases`, `comparisons` | which version is in force, and the measurements behind it | read |
 | `judgements` | what the champion and the challenger made of each case | read, add |
+| `case_vectors` | each case as numbers, to find [similar ones](precedents.md) | read, add |
+| `quality_checks` | [which clearances a human checks](autonomy.md), and the result | count what is waiting |
 | `traces` | everything that happened | read; add as itself |

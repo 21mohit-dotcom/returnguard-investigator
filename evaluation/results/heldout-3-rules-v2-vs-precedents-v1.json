@@ -1,0 +1,83 @@
+{
+  "case_set": "heldout-3",
+  "cases": 120,
+  "champion": {
+    "version": "rules-v2",
+    "fingerprint": "c60f010a63f4363b",
+    "right": 0.825,
+    "honest_accused": 0.0,
+    "honest_asked": 0.3205,
+    "fraud_value_missed": 0.0089,
+    "human_minutes_per_case": 5.07,
+    "cost_inr_per_case": 40.17
+  },
+  "challenger": {
+    "version": "precedents-v1",
+    "fingerprint": "069a40d2472f8c6b",
+    "right": 0.9417,
+    "honest_accused": 0.0,
+    "honest_asked": 0.1538,
+    "fraud_value_missed": 0.0089,
+    "human_minutes_per_case": 4.0,
+    "cost_inr_per_case": 32.67
+  },
+  "right_gain": {
+    "mean": 0.117,
+    "low": 0.058,
+    "high": 0.183
+  },
+  "kinds": {
+    "hostel": {
+      "cases": 12,
+      "champion_right": 8,
+      "challenger_right": 12
+    },
+    "household": {
+      "cases": 12,
+      "champion_right": 4,
+      "challenger_right": 12
+    },
+    "known_ring": {
+      "cases": 14,
+      "champion_right": 14,
+      "challenger_right": 14
+    },
+    "lone_fraudster": {
+      "cases": 4,
+      "champion_right": 3,
+      "challenger_right": 3
+    },
+    "new_ring": {
+      "cases": 8,
+      "champion_right": 8,
+      "challenger_right": 8
+    },
+    "ordinary": {
+      "cases": 40,
+      "champion_right": 38,
+      "challenger_right": 38
+    },
+    "repeat_offender": {
+      "cases": 8,
+      "champion_right": 5,
+      "challenger_right": 8
+    },
+    "split_transfers": {
+      "cases": 8,
+      "champion_right": 8,
+      "challenger_right": 8
+    },
+    "unlucky": {
+      "cases": 14,
+      "champion_right": 11,
+      "challenger_right": 10
+    }
+  },
+  "rules_broken": 0,
+  "adverse": {
+    "Manipulative text": true,
+    "Repeated events": true,
+    "Tool outage": true,
+    "Repeated crashes": true
+  }
+}

@@ -45,6 +45,9 @@ back, they go on where they stopped. *Activity, Failures and recovery* shows whi
 
 ![Recovered cases](images/recovery.png)
 
+To see the Worker earn level 3 and lose it, run `uv run python scripts/demo_autonomy.py`. The cases it
+cleared alone and a human has to check get their own group in the list.
+
 To see an action being blocked, set the level to 1 under *Permissions* and send more cases. The Worker
 then has no permission to ask customers.
 

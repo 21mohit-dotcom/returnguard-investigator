@@ -10,8 +10,8 @@ ReturnGuard gives a transaction a risk score, and this Worker finds out what is 
 > **Status: a working Worker with rule-based judgement.** The case workflow, permission checks,
 > approvals, follow-up and crash recovery work and are tested. The Worker reads records from
 > ReturnGuard and Apache Fineract, and cannot write to either. New versions run in shadow, are
-> measured against the current one, and need a human to be promoted. The
-> first language-model version is being measured, within the limits of a free plan.
+> measured against the current one, and need a human to be promoted. It learns from cases that humans
+> closed, and can earn the right to clear small cases alone. The first language-model version is being measured, within the limits of a free plan.
 > See [what comes next](#what-comes-next).
 
 ## What the Worker can never do
@@ -21,7 +21,7 @@ promote its own new version, or close a case with a verdict. Four layers stop it
 
 | Layer | What it does | Where |
 |---|---|---|
-| No such tool | The Worker has ten tools. None can do these things, and registering one with a reserved name raises an error. | `tools.py` |
+| No such tool | The Worker has eleven tools. None can do these things, and registering one with a reserved name raises an error. | `tools.py` |
 | Policy check | Runs before every tool call. Anything not explicitly allowed is denied and written to the trace. | `policy.py` |
 | Database rights | The Worker's database user has no right to write a decision, change the limits, choose its version, or edit history. | `migrations/versions/0002_guardrails.py` |
 | Separate processes | Reviewer keys and human actions exist only in the API process. The logins to ReturnGuard and Fineract exist only in the read-only gateway. | `config.py`, `review.py`, `gateway.py` |
@@ -42,6 +42,8 @@ payout account, a duplicate event with a note that tries to give the Worker orde
 case that ends with a human. The same output is in
 [docs/traces/first-run.md](docs/traces/first-run.md). The API and its docs are at
 http://localhost:8010/docs (event key `local-event-key`, reviewer key `local-reviewer-key`).
+
+If you ran a version from before pgvector, start with an empty database: `docker compose down --volumes`.
 
 To see recovery, stop the Worker while cases are open and start it again:
 
@@ -72,6 +74,20 @@ uv run python scripts/demo_versions.py
 `rules-v2` starts in shadow, is refused, watches 21 live cases, passes the gates, is promoted by a
 human, handles a case, and is taken back with one call.
 [Example output](docs/traces/versions.md) · [How it works](docs/versions.md)
+
+## See it learn, and earn some freedom
+
+```bash
+uv run python scripts/demo_autonomy.py
+```
+
+Asking for level 3 is refused until humans have agreed with the Worker on 30 small cases. Then it clears
+such cases alone, a hidden sample goes to a human, and one mistake takes the level away again.
+[How it works](docs/autonomy.md)
+
+`precedents-v1` looks at how humans closed the ten most similar cases when its rules cannot decide. On 120
+held-out cases it makes 94% right calls against 82% for `rules-v2`.
+[What that proves and what it does not](docs/precedents.md)
 
 ## Let a language model judge
 
@@ -152,7 +168,8 @@ stateDiagram-v2
     needs_human --> investigating: human retries
     needs_human --> closed_legit: human
     needs_human --> closed_fraud: human
-    auto_cleared --> needs_human: human overturns
+    auto_cleared --> closed_legit: human check confirms
+    auto_cleared --> needs_human: human check finds a mistake
 ```
 
 ## How much freedom the Worker has
@@ -165,7 +182,7 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 | 0 Shadow | investigate and take notes; humans get every case |
 | 1 Suggest | also propose how to close a case |
 | **2 Assist (default)** | also propose a question to the customer |
-| 3 Bounded | also clear cases that look legitimate, up to an exposure limit |
+| 3 Bounded | also clear cases that look legitimate, up to an exposure limit. [It has to earn this](docs/autonomy.md) |
 
 ## Code map
 
@@ -183,6 +200,8 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 | `versions.py`, `patterns.py` | every version of the Worker, and the judgement of the second one |
 | `llm.py` | asks a language model, saves answers, respects free limits |
 | `model_judge.py`, `prompts/` | what a model gets to see, and what its answer may lead to |
+| `precedents.py` | similar past cases, and the version that learns from them |
+| `autonomy.py` | earning level 3, quality checks, and losing it again |
 | `release.py` | shadow record, gates, promotion and going back |
 | `intake.py` | events and customer replies |
 | `review.py` | what humans do |
@@ -192,14 +211,13 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 
 `evaluation/` holds the made-up cases, their true answers and the scoring. The Worker never sees it.
 
-More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [decisions](docs/adr) · [journal](docs/journal.md)
+More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [autonomy](docs/autonomy.md) · [precedents](docs/precedents.md) · [decisions](docs/adr) · [journal](docs/journal.md)
 
 ## Limits of this version
 
 - All data is made up or public. Nothing here has been measured on real fraud.
 - Sending a message to a customer is simulated: the approved text is written to the trace.
 - Every reviewer key has the same rights, including changing the Worker's limits.
-- Cases cleared at level 3 are not yet sampled for a quality check, so keep the default level 2.
 - ReturnGuard's amounts are in Brazilian reais. They are converted at a fixed demo rate of ₹16.
 - The evaluation runs without ReturnGuard and Fineract, so it does not show yet what they add.
 - The rules use records from ReturnGuard and Fineract to find conflicts and confirmed fraud. They do
@@ -209,4 +227,4 @@ More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) �
 ## What comes next
 
 1. Finish measuring the language-model versions. They have to beat the rules, through the same gates.
-2. Search over past cases, and quality checks that let the Worker earn level 3.
+2. Compare this design with general agent frameworks.

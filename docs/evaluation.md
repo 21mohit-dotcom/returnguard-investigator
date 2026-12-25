@@ -8,7 +8,7 @@ uv run python -m evaluation.run --check    # run and fail if any result changed
 
 ## The cases
 
-`evaluation/generate.py` makes 120 cases for each of three sets. Every case is a transaction that the
+`evaluation/generate.py` makes 120 cases for each set. Every case is a transaction that the
 score has already flagged, with what was on record before. The true answer is in a separate file.
 
 | Kind | Cases | Truth | What makes it hard |
@@ -26,10 +26,11 @@ score has already flagged, with what was on record before. The true answer is in
 For `unlucky` and `lone_fraudster` the records cannot give the answer, so the only right call is to
 leave the case to a human. A lucky guess counts as wrong.
 
-**Three sets.** `dev` is for building and tuning. `heldout` is for the final comparison of two Worker
+**The sets.** `dev` is for building and tuning. `heldout` is for the final comparison of two Worker
 versions. It was run once, to decide on `rules-v2` ([results](versions.md#the-first-challenger)), so it
 is used up. `heldout-2` is for the first [language-model version](language-model.md), and has not been
-run.
+run. `heldout-3` was run once, for [`precedents-v1`](precedents.md). `past` holds 360 cases that both versions
+have behind them in a comparison where one of them learns from the past.
 
 **Keeping the answers away.** The Worker's code does not import the evaluation, its Docker image does
 not contain it, and a test checks that the cases do not reveal the kind. The files are frozen: a test

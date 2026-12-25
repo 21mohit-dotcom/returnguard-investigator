@@ -82,6 +82,11 @@ had been committed. `heldout-2`, with a new seed, is waiting for the next versio
 
 `rules-v1` is still what a new installation starts with. Promoting is a human's decision, also here.
 
+## The second challenger
+
+`precedents-v1` is `rules-v2` plus what humans decided in similar cases. On `heldout-3` it makes 94% right
+calls against 82%, and questions half as many honest customers. [How it works](precedents.md)
+
 ## What is missing
 
 - The Worker does not write new versions itself. A person does.

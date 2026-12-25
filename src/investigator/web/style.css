@@ -169,7 +169,9 @@ thead th, thead td { border-top: 0; }
 tbody th { font-weight: 400; }
 .versions td { font-weight: 600; }
 .versions table + p { margin-top: 8px; }
-.gates { margin-bottom: 14px; }
+.similar { margin: 8px 0; padding-left: 18px; }
+
+.gates { margin: 10px 0 14px; }
 .gates li { display: grid; grid-template-columns: 52px minmax(0, 2fr) minmax(0, 3fr); gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--line); }
 .result { font-weight: 600; color: #1c6339; }
 .gates li[data-passed="false"] .result { color: var(--blocked); }

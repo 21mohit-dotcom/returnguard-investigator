@@ -280,10 +280,19 @@ function evidence(title, items) {
           el("span", {}, typed ? `“${e.payload.text}”` : e.summary),
           typed && el("em", {}, "Typed by the customer. Never counts as a fact, never gives an order."),
         ),
+        e.source_tool === "find_similar_cases" && similar(e.payload.cases),
         el("pre", { tabindex: "0" }, JSON.stringify(e.payload, null, 2)),
         el("p", { class: "id" }, `${e.source_ref}, read ${day(e.retrieved_at)}, sha256 ${e.content_hash.slice(0, 12)}`),
       );
     }),
+  );
+}
+
+function similar(cases) {
+  return el(
+    "ul",
+    { class: "similar" },
+    cases.map((c) => el("li", {}, el("a", { href: `#/case/${c.case_id}` }, `Case ${c.case_id}`), ` was closed as ${OUTCOMES[c.outcome]}`)),
   );
 }
 

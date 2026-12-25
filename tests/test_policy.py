@@ -68,6 +68,7 @@ ALLOW, ASK, DENY = Effect.ALLOW, Effect.NEEDS_APPROVAL, Effect.DENY
         ("get_customer_history", [ALLOW, ALLOW, ALLOW, ALLOW]),
         ("find_linked_customers", [ALLOW, ALLOW, ALLOW, ALLOW]),
         ("find_transfer_patterns", [ALLOW, ALLOW, ALLOW, ALLOW]),
+        ("find_similar_cases", [ALLOW, ALLOW, ALLOW, ALLOW]),
         ("get_returnguard_record", [ALLOW, ALLOW, ALLOW, ALLOW]),
         ("get_core_banking_record", [ALLOW, ALLOW, ALLOW, ALLOW]),
         ("add_note", [ALLOW, ALLOW, ALLOW, ALLOW]),
@@ -81,7 +82,7 @@ def test_the_autonomy_ladder(name: str, expected: list[Effect]) -> None:
 
 
 def test_every_tool_is_covered_by_the_ladder_test() -> None:
-    assert len(TOOLS) == 10, "Add the new tool to test_the_autonomy_ladder."
+    assert len(TOOLS) == 11, "Add the new tool to test_the_autonomy_ladder."
 
 
 @pytest.mark.parametrize(("exposure", "expected"), [("500", ALLOW), ("500.01", DENY)])
@@ -94,3 +95,15 @@ def test_a_tool_that_acts_alone_needs_level_3_even_if_registered_lower() -> None
     limits = Limits(True, Autonomy.ASSIST, CAP)
     decision = policy.check("careless", rule, limits, CaseState.INVESTIGATING, Decimal(1))
     assert decision.effect is Effect.DENY
+
+
+def test_unchecked_clearances_stop_the_worker_from_clearing_more() -> None:
+    def effect(waiting: int) -> Effect:
+        limits = Limits(True, Autonomy.BOUNDED, Decimal(500), checks_waiting=waiting)
+        name = "clear_low_exposure_case"
+        return policy.check(
+            name, TOOLS[name].rule, limits, CaseState.INVESTIGATING, Decimal(1)
+        ).effect
+
+    assert effect(policy.MAX_CHECKS_WAITING - 1) is ALLOW
+    assert effect(policy.MAX_CHECKS_WAITING) is DENY
