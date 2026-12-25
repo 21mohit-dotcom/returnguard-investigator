@@ -7,8 +7,9 @@ every decision that affects a customer.
 It takes over where [ReturnGuard](https://github.com/21mohit-dotcom/Return_risk_Analyser) stops:
 ReturnGuard gives a transaction a risk score, and this Worker finds out what is behind the score.
 
-> **Status: foundation and evaluation.** The case workflow, permission checks, evidence rules,
-> approvals, follow-up and crash recovery work and are tested. The judgement itself is still a set of
+> **Status: foundation, evaluation, and evidence from two real systems.** The case workflow,
+> permission checks, approvals, follow-up and crash recovery work and are tested. The Worker reads
+> records from ReturnGuard and Apache Fineract, and cannot write to either. The judgement itself is still a set of
 > simple rules, and the evaluation shows that they are not good enough yet. They are the baseline
 > for a language-model version. See [what comes next](#what-comes-next).
 
@@ -19,10 +20,10 @@ or close a case with a verdict. Four layers stop it:
 
 | Layer | What it does | Where |
 |---|---|---|
-| No such tool | The Worker has seven tools. None can do these things, and registering one with a reserved name raises an error. | `tools.py` |
+| No such tool | The Worker has nine tools. None can do these things, and registering one with a reserved name raises an error. | `tools.py` |
 | Policy check | Runs before every tool call. Anything not explicitly allowed is denied and written to the trace. | `policy.py` |
 | Database rights | The Worker's database user has no right to write a decision, change the limits, or edit history. | `migrations/versions/0002_guardrails.py` |
-| Separate process | Reviewer keys and human actions exist only in the API process. | `config.py`, `review.py` |
+| Separate processes | Reviewer keys and human actions exist only in the API process. The logins to ReturnGuard and Fineract exist only in the read-only gateway. | `config.py`, `review.py`, `gateway.py` |
 
 `tests/test_guardrails.py` attacks the last two directly, using the Worker's own database login.
 
@@ -48,6 +49,21 @@ docker compose kill worker
 docker compose start worker
 ```
 
+## Run it with ReturnGuard and Fineract
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.sources.yml up --build --detach
+uv run python scripts/seed_fineract.py    # waits for Fineract, then adds made-up customers
+uv run python scripts/demo_sources.py
+```
+
+This starts a real Apache Fineract, which needs about 2 GB of memory and a minute or two the first
+time. ReturnGuard is its public demo. A feed opens cases from the returns it has put on hold.
+
+The Worker compares what was reported with what the source has on record. If they disagree, or the
+source does not answer, a human gets the case. Example output:
+[docs/traces/sources.md](docs/traces/sources.md).
+
 ## Test it
 
 ```bash
@@ -57,6 +73,7 @@ uv run pytest
 
 The tests use their own database, `investigator_test`. They include killing a real Worker process
 before and after each of its seven commits, and checking that nothing is lost or repeated.
+The gateway is tested with recorded answers from the real ReturnGuard and Fineract.
 
 ## How good is it?
 
@@ -122,6 +139,9 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 | `executor.py` | the single door to the tools |
 | `assessment.py` | weighing evidence, and checking that facts are cited |
 | `worker.py` | the Worker process: investigation and follow-up |
+| `sources.py` | what the Worker may learn from other systems |
+| `gateway.py` | the read-only gateway to ReturnGuard and Fineract |
+| `feed.py` | brings in returns that ReturnGuard has put on hold |
 | `intake.py` | events and customer replies |
 | `review.py` | what humans do |
 | `api.py` | HTTP endpoints |
@@ -133,15 +153,18 @@ More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) �
 
 ## Limits of this version
 
-- All data is made up. Nothing here has been measured on real fraud.
+- All data is made up or public. Nothing here has been measured on real fraud.
 - Sending a message to a customer is simulated: the approved text is written to the trace.
 - Every reviewer key has the same rights, including changing the Worker's limits.
 - Cases cleared at level 3 are not yet sampled for a quality check, so keep the default level 2.
+- ReturnGuard's amounts are in Brazilian reais. They are converted at a fixed demo rate of ₹16.
+- The evaluation runs without ReturnGuard and Fineract, so it does not show yet what they add.
+- The rules use the records to find conflicts and confirmed fraud. They do not yet judge patterns in
+  them, such as several transfers to new payees on one day. A reviewer sees those in the evidence.
 - Recovery assumes one Worker process. Several would each need their own executor id.
 
 ## What comes next
 
-1. ReturnGuard's scoring API and Apache Fineract as read-only sources of evidence.
-2. A language-model investigator that has to beat the rules.
-3. Comparing whole Worker versions, champion against challenger, with a human approving promotion.
-4. Search over past cases, and quality checks that let the Worker earn level 3.
+1. A language-model investigator that has to beat the rules.
+2. Comparing whole Worker versions, champion against challenger, with a human approving promotion.
+3. Search over past cases, and quality checks that let the Worker earn level 3.

@@ -160,7 +160,7 @@ def _imports(module: str) -> set[str]:
 def test_the_worker_does_not_load_the_human_side() -> None:
     loaded = _imports("worker")
     assert {"executor", "policy"} <= loaded
-    assert not loaded & {"review", "api", "setup_db"}
+    assert not loaded & {"review", "api", "setup_db", "gateway", "feed"}
 
 
 def test_worker_settings_hold_no_human_secrets() -> None:
@@ -168,3 +168,4 @@ def test_worker_settings_hold_no_human_secrets() -> None:
 
     fields: dict[str, Any] = WorkerSettings.model_fields
     assert not [f for f in fields if "reviewer" in f or "app_" in f or "owner" in f]
+    assert not [f for f in fields if "returnguard" in f or "fineract" in f]

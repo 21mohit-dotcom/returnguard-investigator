@@ -11,13 +11,16 @@ the answer queues a new round. `follow_up` looks for cases nobody answered.
 import logging
 import signal
 import threading
+import time
 from datetime import datetime
 from typing import Any
 
+import httpx2 as httpx
 from dbos import DBOS, DBOSClient, DBOSConfig, SQLAlchemyDatasource
 from sqlalchemy import insert, or_, select
 from sqlalchemy.orm import Session
 
+from investigator import sources
 from investigator.assessment import (
     Assessment,
     Recommendation,
@@ -26,16 +29,19 @@ from investigator.assessment import (
 )
 from investigator.case_file import FOLLOW_UP, Who, current_limits, lock_case, move, record
 from investigator.config import worker_settings
-from investigator.executor import ToolOutcome, call_tool
+from investigator.executor import Answer, ToolOutcome, call_tool
 from investigator.models import Case, Claim, Evidence
 from investigator.policy import Autonomy, Effect
 from investigator.queueing import APP_NAME, QUEUE, WORKFLOW, WORKFLOW_VERSION
+from investigator.sources import Lookup
 from investigator.states import Actor, CaseState
+from investigator.tools import remote_tools_for
 
 log = logging.getLogger("investigator.worker")
 settings = worker_settings()
 ME = Who(Actor.WORKER, settings.worker_version)
 READ_PLAN = ("get_transaction", "get_customer_history", "find_linked_customers")
+GATEWAY_TRIES = 4
 
 # run_migrations=False: the Worker's database user may not create or alter tables.
 db = SQLAlchemyDatasource.create(settings.worker_database_url, run_migrations=False)
@@ -49,18 +55,46 @@ def _session() -> Session:
 
 
 @db.transaction
-def start(case_id: int, round_: int) -> bool:
+def start(case_id: int, round_: int) -> list[str]:
+    """The read tools for this case, or nothing if there is no work left to do."""
     case = lock_case(_session(), case_id)
     if case.round != round_ or case.state not in (CaseState.NEW, CaseState.INVESTIGATING):
-        return False  # a human has dealt with it since it was queued
+        return []  # a human has dealt with it since it was queued
     if case.state == CaseState.NEW:
         move(_session(), case, CaseState.INVESTIGATING, ME, "Picked up from the queue.")
-    return True
+    remote = remote_tools_for(case.source) if settings.gateway_url else []
+    return [*READ_PLAN, *remote]
 
 
 @db.transaction
-def use_tool(case_id: int, name: str, args: dict[str, Any]) -> ToolOutcome:
-    return call_tool(_session(), case_id, name, args, ME)
+def use_tool(
+    case_id: int, name: str, args: dict[str, Any], answer: Answer | None = None
+) -> ToolOutcome:
+    return call_tool(_session(), case_id, name, args, ME, answer)
+
+
+class SourceUnavailableError(Exception):
+    pass
+
+
+@DBOS.step()
+def ask_gateway(lookup: Lookup) -> Answer:
+    """Not a transaction: a crash here means asking again, which is safe because it only reads."""
+    for attempt in range(1, GATEWAY_TRIES + 1):
+        try:
+            return Answer(
+                sources.fetch(
+                    settings.gateway_url,
+                    settings.gateway_key,
+                    lookup,
+                    settings.gateway_timeout_seconds,
+                )
+            )
+        except httpx.HTTPError as error:
+            log.warning("Try %s of %s failed: %s", attempt, GATEWAY_TRIES, error)
+            if attempt < GATEWAY_TRIES:
+                time.sleep(settings.gateway_retry_seconds * 2 ** (attempt - 1))
+    raise SourceUnavailableError(f"No answer from {lookup.path} after {GATEWAY_TRIES} tries.")
 
 
 @db.transaction
@@ -118,11 +152,14 @@ def hand_over(case_id: int, reason: str, kind: str) -> None:
 
 @DBOS.workflow(name=WORKFLOW)
 def investigate(case_id: int, round_: int) -> str:
-    if not start(case_id, round_):
+    plan = start(case_id, round_)
+    if not plan:
         return "skipped"
     try:
-        for name in READ_PLAN:
+        for name in plan:
             read = use_tool(case_id, name, {})
+            if read.lookup is not None:
+                read = use_tool(case_id, name, {}, ask_gateway(read.lookup))
             if read.effect is Effect.DENY:
                 hand_over(case_id, read.reason, "stopped")
                 return "stopped"
@@ -136,6 +173,10 @@ def investigate(case_id: int, round_: int) -> str:
             hand_over(case_id, f"{result.rationale} ({outcome.reason})", "stopped")
             return "stopped"
         return str(outcome.effect)
+    except SourceUnavailableError as error:
+        # Deciding without the record would look the same as deciding with it, so do not decide.
+        hand_over(case_id, str(error), "failure")
+        return "failed"
     except Exception as error:
         # Never leave a case half done: a failure becomes work for a human, with the reason.
         log.exception("Investigation of case %s failed", case_id)

@@ -1,0 +1,82 @@
+# Adds the real ReturnGuard and Apache Fineract as sources of evidence:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.sources.yml up --build --detach
+#   uv run python scripts/seed_fineract.py
+#   uv run python scripts/demo_sources.py
+#
+# ReturnGuard is its public live demo, with the demo login from its README. Set RETURNGUARD_URL to
+# use another one, or to nothing (RETURNGUARD_URL=) to leave it out.
+name: returnguard-investigator
+
+services:
+  fineract-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: fineract-local
+      POSTGRES_DB: fineract_tenants
+    configs:
+      - source: fineract-databases
+        target: /docker-entrypoint-initdb.d/databases.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # The first start creates Fineract's tables and takes a minute or two.
+  fineract:
+    # Pinned: the project publishes development builds under `latest`.
+    image: apache/fineract@sha256:7d4f37138d023e6074009d36cf6a5562f8d2478f310f082fcf6fe6a621925c71
+    environment:
+      FINERACT_SERVER_SSL_ENABLED: "false" # plain HTTP, inside this computer only
+      FINERACT_SERVER_PORT: "8080"
+      FINERACT_HIKARI_DRIVER_SOURCE_CLASS_NAME: org.postgresql.Driver
+      FINERACT_HIKARI_JDBC_URL: jdbc:postgresql://fineract-db:5432/fineract_tenants
+      FINERACT_HIKARI_USERNAME: postgres
+      FINERACT_HIKARI_PASSWORD: fineract-local
+      FINERACT_DEFAULT_TENANTDB_HOSTNAME: fineract-db
+      FINERACT_DEFAULT_TENANTDB_PORT: "5432"
+      FINERACT_DEFAULT_TENANTDB_UID: postgres
+      FINERACT_DEFAULT_TENANTDB_PWD: fineract-local
+      FINERACT_DEFAULT_TENANTDB_CONN_PARAMS: ""
+      JAVA_TOOL_OPTIONS: -Xmx1500m
+    ports: ["127.0.0.1:8012:8080"]
+    depends_on:
+      fineract-db: { condition: service_healthy }
+
+  # Holds the logins to both systems. Nothing else does.
+  gateway:
+    image: returnguard-investigator
+    command: ["uvicorn", "investigator.gateway:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      INVESTIGATOR_GATEWAY_KEY: local-gateway-key
+      INVESTIGATOR_RETURNGUARD_URL: ${RETURNGUARD_URL-https://returnguard-api-9bkx.onrender.com}
+      INVESTIGATOR_RETURNGUARD_USERNAME: ${RETURNGUARD_USERNAME-analyst@returnguard.dev}
+      INVESTIGATOR_RETURNGUARD_PASSWORD: ${RETURNGUARD_PASSWORD-analyst-demo-pass}
+      INVESTIGATOR_FINERACT_URL: http://fineract:8080
+      INVESTIGATOR_FINERACT_USERNAME: investigator-reader
+      INVESTIGATOR_FINERACT_PASSWORD: Reader-local-2026!
+    ports: ["127.0.0.1:8011:8000"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  worker:
+    environment:
+      INVESTIGATOR_GATEWAY_URL: http://gateway:8000
+      INVESTIGATOR_GATEWAY_KEY: local-gateway-key
+
+  feed:
+    image: returnguard-investigator
+    command: ["python", "-m", "investigator.feed"]
+    environment:
+      INVESTIGATOR_GATEWAY_URL: http://gateway:8000
+      INVESTIGATOR_GATEWAY_KEY: local-gateway-key
+      INVESTIGATOR_API_URL: http://api:8000
+      INVESTIGATOR_EVENT_API_KEY: local-event-key
+    restart: unless-stopped
+    depends_on: [api, gateway]
+
+configs:
+  fineract-databases:
+    content: CREATE DATABASE fineract_default;

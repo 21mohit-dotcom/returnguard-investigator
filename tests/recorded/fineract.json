@@ -1,0 +1,264 @@
+{
+ "/clients/external-id/agent-ravi": {
+  "id": 3,
+  "accountNo": "000000003",
+  "externalId": "agent-ravi",
+  "status": {
+   "id": 300,
+   "code": "clientStatusType.active",
+   "value": "Active"
+  },
+  "active": true,
+  "activationDate": [
+   2026,
+   12,
+   22
+  ],
+  "firstname": "Made-up",
+  "lastname": "agent-ravi",
+  "displayName": "Made-up agent-ravi",
+  "isStaff": false,
+  "officeId": 1,
+  "officeName": "Head Office",
+  "timeline": {
+   "submittedOnDate": [
+    2026,
+    12,
+    22
+   ],
+   "activatedOnDate": [
+    2026,
+    12,
+    22
+   ],
+   "activatedByUsername": "mifos",
+   "activatedByFirstname": "App",
+   "activatedByLastname": "Administrator"
+  },
+  "savingsProductName": "3",
+  "legalForm": {
+   "id": 1,
+   "code": "legalFormType.person",
+   "value": "Person"
+  },
+  "clientCollateralManagements": [],
+  "groups": []
+ },
+ "/clients/3/accounts": {
+  "groupLoanIndividualMonitoringAccounts": [],
+  "savingsAccounts": [
+   {
+    "id": 3,
+    "accountNo": "000000003",
+    "productId": 2,
+    "productName": "Agent wallet",
+    "shortProductName": "WALT",
+    "status": {
+     "id": 300,
+     "code": "savingsAccountStatusType.active",
+     "value": "Active",
+     "submittedAndPendingApproval": false,
+     "approved": false,
+     "rejected": false,
+     "withdrawnByApplicant": false,
+     "active": true,
+     "closed": false,
+     "prematureClosed": false,
+     "transferInProgress": false,
+     "transferOnHold": false,
+     "matured": false
+    },
+    "currency": {
+     "code": "INR",
+     "name": "Indian Rupee",
+     "decimalPlaces": 2,
+     "inMultiplesOf": 0,
+     "displaySymbol": "\u20b9",
+     "nameCode": "currency.INR",
+     "displayLabel": "Indian Rupee (\u20b9)"
+    },
+    "accountBalance": 21500.0,
+    "availableBalance": 21500.0,
+    "accountType": {
+     "id": 1,
+     "code": "accountType.individual",
+     "value": "Individual"
+    },
+    "timeline": {
+     "submittedOnDate": [
+      2026,
+      12,
+      22
+     ],
+     "submittedByUsername": "mifos",
+     "submittedByFirstname": "App",
+     "submittedByLastname": "Administrator",
+     "approvedOnDate": [
+      2026,
+      12,
+      22
+     ],
+     "approvedByUsername": "mifos",
+     "approvedByFirstname": "App",
+     "approvedByLastname": "Administrator",
+     "activatedOnDate": [
+      2026,
+      12,
+      22
+     ],
+     "activatedByUsername": "mifos",
+     "activatedByFirstname": "App",
+     "activatedByLastname": "Administrator"
+    },
+    "subStatus": {
+     "id": 0,
+     "code": "SavingsAccountSubStatusEnum.none",
+     "value": "None",
+     "none": true,
+     "inactive": false,
+     "dormant": false,
+     "escheat": false,
+     "block": false,
+     "blockCredit": false,
+     "blockDebit": false
+    },
+    "lastActiveTransactionDate": [
+     2026,
+     12,
+     24
+    ],
+    "depositType": {
+     "id": 100,
+     "code": "depositAccountType.savingsDeposit",
+     "value": "Savings"
+    }
+   }
+  ],
+  "guarantorAccounts": [],
+  "workingCapitalLoanAccounts": []
+ },
+ "/savingsaccounts/3": {
+  "id": 3,
+  "accountNo": "000000003",
+  "clientId": 3,
+  "clientName": "Made-up agent-ravi",
+  "status": {
+   "id": 300,
+   "code": "savingsAccountStatusType.active",
+   "value": "Active",
+   "submittedAndPendingApproval": false,
+   "approved": false,
+   "rejected": false,
+   "withdrawnByApplicant": false,
+   "active": true,
+   "closed": false,
+   "prematureClosed": false,
+   "transferInProgress": false,
+   "transferOnHold": false,
+   "matured": false
+  },
+  "currency": {
+   "code": "INR",
+   "name": "Indian Rupee",
+   "decimalPlaces": 2,
+   "inMultiplesOf": 0,
+   "displaySymbol": "\u20b9",
+   "nameCode": "currency.INR",
+   "displayLabel": "Indian Rupee (\u20b9)"
+  },
+  "transactions": [
+   {
+    "id": 10,
+    "paymentDetailData": {
+     "id": 10,
+     "paymentType": {
+      "id": 1,
+      "name": "Money Transfer"
+     },
+     "accountNumber": "new-payee-3",
+     "checkNumber": "",
+     "routingCode": "",
+     "receiptNumber": "TRF-2003",
+     "bankNumber": ""
+    },
+    "amount": 9500.0,
+    "reversed": false,
+    "date": [
+     2026,
+     12,
+     24
+    ],
+    "withdrawal": true
+   },
+   {
+    "id": 9,
+    "paymentDetailData": {
+     "id": 9,
+     "paymentType": {
+      "id": 1,
+      "name": "Money Transfer"
+     },
+     "accountNumber": "new-payee-2",
+     "checkNumber": "",
+     "routingCode": "",
+     "receiptNumber": "TRF-2002",
+     "bankNumber": ""
+    },
+    "amount": 9500.0,
+    "reversed": false,
+    "date": [
+     2026,
+     12,
+     24
+    ],
+    "withdrawal": true
+   },
+   {
+    "id": 8,
+    "paymentDetailData": {
+     "id": 8,
+     "paymentType": {
+      "id": 1,
+      "name": "Money Transfer"
+     },
+     "accountNumber": "new-payee-1",
+     "checkNumber": "",
+     "routingCode": "",
+     "receiptNumber": "TRF-2001",
+     "bankNumber": ""
+    },
+    "amount": 9500.0,
+    "reversed": false,
+    "date": [
+     2026,
+     12,
+     24
+    ],
+    "withdrawal": true
+   },
+   {
+    "id": 7,
+    "paymentDetailData": {
+     "id": 7,
+     "paymentType": {
+      "id": 1,
+      "name": "Money Transfer"
+     },
+     "accountNumber": "",
+     "checkNumber": "",
+     "routingCode": "",
+     "receiptNumber": "",
+     "bankNumber": ""
+    },
+    "amount": 50000.0,
+    "reversed": false,
+    "date": [
+     2026,
+     12,
+     22
+    ],
+    "withdrawal": false
+   }
+  ]
+ }
+}

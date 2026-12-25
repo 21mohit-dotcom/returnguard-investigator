@@ -54,3 +54,19 @@ jobs:
       - run: uv run --frozen python scripts/demo.py
       - if: failure()
         run: docker compose logs
+
+  # ReturnGuard is left out, so that its public demo does not get a visit on every push.
+  fineract:
+    name: Evidence from a real Fineract
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.sources.yml
+      RETURNGUARD_URL: ""
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: docker compose up --build --detach
+      - run: uv run --frozen python scripts/seed_fineract.py
+      - run: uv run --frozen python scripts/demo_sources.py --fineract-only
+      - if: failure()
+        run: docker compose logs

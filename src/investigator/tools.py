@@ -1,7 +1,8 @@
 """Every tool the Worker has. If a capability is not in TOOLS, the Worker does not have it.
 
 To add a tool: write its arguments model, write a handler if it does work by itself, and add one
-`_register(...)` line with its tier and lowest autonomy level.
+`_register(...)` line with its tier and lowest autonomy level. A tool that reads another system gets
+a `Remote` instead of a handler: what to ask the gateway, and what to make of the answer.
 """
 
 from collections.abc import Callable
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from investigator.models import Case, EntityLink, Event
 from investigator.policy import RESERVED_FOR_HUMANS, Autonomy, Tier, ToolRule
+from investigator.sources import Lookup, Record, ReturnRecord, TransferRecord
 from investigator.states import CaseState
 
 HISTORY_DAYS = 90
@@ -61,11 +63,21 @@ ReadHandler = Callable[[Session, Case], list[Found]]
 
 
 @dataclass(frozen=True)
+class Remote:
+    """How to read one kind of record from another system."""
+
+    case_source: str  # only cases reported by this source have such a record
+    lookup: Callable[[Case], Lookup]
+    read: Callable[[Case, dict[str, Any] | None], Found]
+
+
+@dataclass(frozen=True)
 class Tool:
     rule: ToolRule
     args: type[Args]
     description: str
     read: ReadHandler | None = None
+    remote: Remote | None = None
 
 
 TOOLS: dict[str, Tool] = {}
@@ -78,14 +90,19 @@ def _register(
     args: type[Args],
     description: str,
     read: ReadHandler | None = None,
+    remote: Remote | None = None,
 ) -> None:
     if name in RESERVED_FOR_HUMANS:
         raise ValueError(f"'{name}' is reserved for humans and cannot become a tool.")
     if name in TOOLS:
         raise ValueError(f"'{name}' is already registered.")
-    if (tier is Tier.READ) != (read is not None):
-        raise ValueError("Read tools need a read handler, and only read tools have one.")
-    TOOLS[name] = Tool(ToolRule(name, tier, min_level), args, description, read)
+    if (read is not None) + (remote is not None) != (tier is Tier.READ):
+        raise ValueError("Read tools need one way to read, and only read tools have one.")
+    TOOLS[name] = Tool(ToolRule(name, tier, min_level), args, description, read, remote)
+
+
+def remote_tools_for(case_source: str) -> list[str]:
+    return [n for n, t in TOOLS.items() if t.remote and t.remote.case_source == case_source]
 
 
 def _this_event(session: Session, case: Case) -> Event:
@@ -192,6 +209,75 @@ def _confirmed_fraud_customers(session: Session, customer_ids: list[str]) -> lis
     )
 
 
+# ---------- records in other systems ----------
+
+
+def _conflicts(case: Case, record: Record, system: str) -> list[str]:
+    """Where the system of record contradicts what was reported to us."""
+    found = []
+    if record.customer_id != case.customer_id:
+        found.append(f"{system} says the customer is {record.customer_id}, not {case.customer_id}.")
+    if record.amount_inr != case.exposure_inr:
+        found.append(f"{system} says ₹{record.amount_inr}; ₹{case.exposure_inr} was reported.")
+    return found
+
+
+def _no_record(ref: str, system: str) -> Found:
+    text = f"{system} has no record of this transaction."
+    return Found(ref, "trusted_data", text, {"found": False, "conflicts": [text]})
+
+
+def _read_return(case: Case, document: dict[str, Any] | None) -> Found:
+    ref = f"returnguard/returns/{case.transaction_id}"
+    if document is None:
+        return _no_record(ref, "ReturnGuard")
+    record = ReturnRecord.model_validate(document)
+    conflicts = _conflicts(case, record, "ReturnGuard")
+    if record.review_decision is not None:
+        conflicts.append(f"A ReturnGuard analyst already decided: {record.review_decision}.")
+    past = "ReturnGuard has no history for it"
+    if record.earlier_returns is not None:
+        past = (
+            f"before it, {record.earlier_returns} returns worth ₹{record.earlier_refunds_inr}, "
+            f"{record.earlier_vague_reasons} of them with a vague reason"
+        )
+    return Found(
+        source_ref=ref,
+        trust="trusted_data",
+        summary=f"ReturnGuard: ₹{record.amount_inr} return, {record.status}, inspection "
+        f"{record.inspection_result or 'not done'}; {past}; "
+        f"{record.confirmed_fraud_cases} fraud cases confirmed by its analysts.",
+        payload={
+            "found": True,
+            "conflicts": conflicts,
+            "confirmed_fraud": record.confirmed_fraud_cases > 0,
+            "record": record.model_dump(mode="json"),
+        },
+    )
+
+
+def _read_transfer(case: Case, document: dict[str, Any] | None) -> Found:
+    ref = f"fineract/clients/{case.customer_id}/transfers/{case.transaction_id}"
+    if document is None:
+        return _no_record(ref, "Fineract")
+    record = TransferRecord.model_validate(document)
+    conflicts = _conflicts(case, record, "Fineract")
+    if record.reversed:
+        conflicts.append("Fineract shows that this transfer was already reversed.")
+    payee = "the payee is not recorded"
+    if record.earlier_transfers_to_same_payee is not None:
+        payee = f"{record.earlier_transfers_to_same_payee} of them to the same payee"
+    return Found(
+        source_ref=ref,
+        trust="trusted_data",
+        summary=f"Fineract: ₹{record.amount_inr} transferred on {record.made_on}; customer since "
+        f"{record.customer_since or 'an unknown date'}; {record.earlier_transfers} earlier "
+        f"transfers worth ₹{record.earlier_transfers_inr}, {payee}; "
+        f"{record.other_transfers_that_day} others that day.",
+        payload={"found": True, "conflicts": conflicts, "record": record.model_dump(mode="json")},
+    )
+
+
 _register(
     "get_transaction",
     Tier.READ,
@@ -215,6 +301,33 @@ _register(
     NoArgs,
     "Other customers on the same device, address or payout account.",
     _find_linked_customers,
+)
+_register(
+    "get_returnguard_record",
+    Tier.READ,
+    Autonomy.SHADOW,
+    NoArgs,
+    "ReturnGuard's own record of the return, and what it knew about the customer at that time.",
+    remote=Remote(
+        case_source="returnguard",
+        lookup=lambda case: Lookup("/returnguard/return", {"transaction_id": case.transaction_id}),
+        read=_read_return,
+    ),
+)
+_register(
+    "get_core_banking_record",
+    Tier.READ,
+    Autonomy.SHADOW,
+    NoArgs,
+    "Fineract's own record of the transfer, and the customer's transfers before it.",
+    remote=Remote(
+        case_source="agent_transfers",
+        lookup=lambda case: Lookup(
+            "/fineract/transfer",
+            {"customer_id": case.customer_id, "transaction_id": case.transaction_id},
+        ),
+        read=_read_transfer,
+    ),
 )
 _register(
     "add_note",

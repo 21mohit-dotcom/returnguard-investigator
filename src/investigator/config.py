@@ -4,6 +4,7 @@ The Worker process reads WorkerSettings. It has no reviewer key and no API or ow
 password, so it cannot act as a human even if its code is wrong.
 """
 
+from decimal import Decimal
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +26,39 @@ class WorkerSettings(_Settings):
     max_customer_reminders: int = 1
     # How often the Worker looks for overdue cases (cron, every minute by default).
     follow_up_cron: str = "* * * * *"
+    # The read-only gateway to ReturnGuard and Fineract. Empty: investigate without them.
+    gateway_url: str = ""
+    gateway_key: str = "local-gateway-key"
+    # Longer than the gateway's own limit for a source, so its answer gets through.
+    gateway_timeout_seconds: float = 70
+    # Wait this long before the second try, then twice as long each time. Four tries in all.
+    gateway_retry_seconds: float = 2
+
+
+class GatewaySettings(_Settings):
+    """Used only by the gateway process. The logins to other systems live here and nowhere else."""
+
+    gateway_key: str = "local-gateway-key"
+    source_timeout_seconds: float = 60  # a sleeping free-tier ReturnGuard needs most of this
+    returnguard_url: str = ""
+    returnguard_username: str = ""
+    returnguard_password: str = ""
+    inr_per_brl: Decimal = Decimal("16")  # a fixed demo rate, not a market rate
+    fineract_url: str = ""
+    fineract_username: str = ""
+    fineract_password: str = ""
+    fineract_tenant: str = "default"
+
+
+class FeedSettings(_Settings):
+    gateway_url: str = "http://localhost:8011"
+    gateway_key: str = "local-gateway-key"
+    gateway_timeout_seconds: float = 70
+    api_url: str = "http://localhost:8010"
+    event_api_key: str = "local-event-key"
+    feed_seconds: float = 300
+    # New cases per round, so that a long queue does not arrive all at once.
+    feed_batch: int = 10
 
 
 class ApiSettings(_Settings):

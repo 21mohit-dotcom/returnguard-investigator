@@ -2,7 +2,11 @@
 
 ```mermaid
 flowchart LR
-    sources[ReturnGuard, agent transfers] -->|event| api
+    payments[Payment system] -->|event| api
+    guard[ReturnGuard] -->|read only| gateway[gateway.py<br/>holds the logins]
+    bank[Apache Fineract] -->|read only| gateway
+    gateway -->|held returns| feed[feed.py] -->|event| api
+    gateway -->|one record| flow
     customer[Customer reply] --> api
     human[Reviewer] -->|decide, close, set limits| api
 
@@ -40,7 +44,8 @@ flowchart LR
 
 1. An event arrives. In one database transaction the API saves the event, opens a case and queues
    the investigation. The queue is sorted by expected loss: fraud probability × money at risk.
-2. The Worker calls its three read tools. Each result is stored as evidence with its source, a
+2. The Worker calls its three read tools, and a fourth that asks the system the case came from:
+   ReturnGuard for a return, Fineract for a transfer. Each result is stored as evidence with its source, a
    content hash, and a trust level.
 3. The evidence is weighed. The result is a recommendation and a list of claims, each labelled
    *verified fact*, *assumption* or *insufficient evidence*.
@@ -57,9 +62,16 @@ Every step of an investigation is one Postgres transaction. That same transactio
 checkpoint for the step. So a step and the record that it is finished cannot disagree. A restarted
 Worker skips the steps that have a checkpoint and continues with the next.
 
-This works because every tool today reads or writes only our own Postgres. A call to another
-system, such as ReturnGuard, cannot share the transaction. It will need its own retries, and must be
-safe to repeat.
+A question to ReturnGuard or Fineract cannot share that transaction, so it is a step of its own
+between two transactions. The first checks the policy and says what to ask. The second checks the
+policy again and stores the answer. A crash in between means the question is asked again, which is
+safe because it only reads. Without an answer after four tries, the case goes to a human.
+
+## When two sources disagree
+
+The Worker compares the reported customer and amount with the system of record. If they differ, or the
+record is missing, reversed or already decided, it says so as *insufficient evidence* and hands the
+case over. It does not pick a winner. ([ADR 6](adr/006-read-only-gateway.md))
 
 ## What a customer types is data
 

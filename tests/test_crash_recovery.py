@@ -9,6 +9,7 @@ import pytest
 import sqlalchemy as sa
 
 from tests.conftest import Api, kinds, wait_until
+from tests.fake_gateway import Gateway
 
 STEPS = 7  # start, 3 reads, assess, may_clear_alone, propose
 
@@ -76,3 +77,34 @@ def test_killed_worker_resumes_without_losing_or_repeating_anything(
     assert kinds(file).count("resumed") == 1
     assert len(file["evidence"]) == 3
     assert len(file["actions"]) == len(file["approvals"]) == 1
+
+
+def test_killed_while_waiting_for_another_system(
+    api: Api, clean: sa.Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gateway = Gateway()
+    monkeypatch.setenv("INVESTIGATOR_GATEWAY_URL", gateway.url)
+    workers: list[subprocess.Popen[bytes]] = []
+
+    def kill_the_first() -> None:
+        if len(gateway.asked) == 1:
+            workers[0].kill()
+            workers[0].wait()
+
+    gateway.on_ask = kill_the_first
+    event = {"source": "agent_transfers", "transaction_id": "TRF-1", "customer_id": "meena"}
+    case_id = api.send(**event, risk_score=50)
+    try:
+        workers.append(start("investigator.worker"))
+        assert workers[0].wait(30) == -signal.SIGKILL
+        workers.append(start("investigator.worker"))
+        wait_until(lambda: finished(clean), show=lambda: api.file(case_id))
+    finally:
+        for process in workers:
+            process.kill()
+            process.wait()
+        gateway.close()
+    file = api.file(case_id)
+    assert file["case"]["state"] == "awaiting_approval"
+    assert len(gateway.asked) == 2, "it asks again, which is safe because it only reads"
+    assert len(file["evidence"]) == 4, "and stores the answer once"

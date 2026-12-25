@@ -49,10 +49,27 @@ def assess_with_rules(evidence: Sequence[Evidence]) -> Assessment:
     history = _latest(evidence, "get_customer_history")
     links = _latest(evidence, "find_linked_customers")
     replies = [e for e in evidence if e.source_tool == "customer_reply"]
-    facts = [ClaimDraft(e.summary, Label.FACT, [e.id]) for e in (transaction, history, links)]
+    # Records from ReturnGuard or Fineract, if those were asked.
+    outside = [e for e in evidence if e.trust == "trusted_data" and "conflicts" in e.payload]
+    facts = [
+        ClaimDraft(e.summary, Label.FACT, [e.id]) for e in (transaction, history, links, *outside)
+    ]
+    if conflicts := [c for e in outside for c in e.payload["conflicts"]]:
+        # Which source is right decides everything else, and no rule here can know that.
+        unsettled = ClaimDraft(
+            f"The sources disagree: {' '.join(conflicts)}",
+            Label.INSUFFICIENT,
+            [transaction.id, *(e.id for e in outside)],
+        )
+        return Assessment(
+            Recommendation.HAND_OVER,
+            f"The sources disagree, so a human has to check. {' '.join(conflicts)}",
+            [*facts, unsettled],
+        )
 
     high_score = transaction.payload["risk_score"] >= HIGH_SCORE
-    own_fraud: bool = history.payload["confirmed_fraud"]
+    own = [e for e in (history, *outside) if e.payload.get("confirmed_fraud")]
+    own_fraud = bool(own)
     linked_fraud: list[str] = links.payload["confirmed_fraud"]
     linked: list[str] = links.payload["customers"]
 
@@ -65,7 +82,7 @@ def assess_with_rules(evidence: Sequence[Evidence]) -> Assessment:
         claim = ClaimDraft(
             "The customer is knowingly involved in the fraud.",
             Label.ASSUMPTION,
-            [history.id, links.id],
+            [history.id, links.id, *(e.id for e in own if e is not history)],
         )
         return Assessment(
             Recommendation.FRAUD, f"The risk score is high and {why}.", [*facts, claim]

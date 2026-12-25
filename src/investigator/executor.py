@@ -3,6 +3,10 @@
 Every call goes through call_tool(): look for an earlier identical request, check the policy,
 validate the arguments, act, and write to the trace. Refusals are results, not exceptions, so
 they are always saved in the trace.
+
+A tool that reads another system goes through the door twice, because a web request must not hold a
+database transaction open. The first call returns what to look up. The second brings the answer, and
+the policy is checked again: a human may have pulled the kill switch in between.
 """
 
 import hashlib
@@ -18,6 +22,7 @@ from investigator import policy
 from investigator.case_file import Who, current_limits, lock_case, move, record
 from investigator.models import Action, Approval, Case, Evidence
 from investigator.policy import Effect, Tier
+from investigator.sources import Lookup
 from investigator.states import CaseState
 from investigator.tools import TOOLS, Found, Tool
 
@@ -27,6 +32,14 @@ class ToolOutcome:
     effect: Effect
     reason: str
     evidence_ids: list[int] = field(default_factory=list)
+    lookup: Lookup | None = None  # set when the Worker has to fetch this and call again
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What the gateway said. No record is an answer too, so this is not the same as no Answer."""
+
+    document: dict[str, Any] | None
 
 
 def content_hash(payload: dict[str, Any]) -> str:
@@ -35,7 +48,12 @@ def content_hash(payload: dict[str, Any]) -> str:
 
 
 def call_tool(
-    session: Session, case_id: int, name: str, raw_args: dict[str, Any], who: Who
+    session: Session,
+    case_id: int,
+    name: str,
+    raw_args: dict[str, Any],
+    who: Who,
+    answer: Answer | None = None,
 ) -> ToolOutcome:
     case = lock_case(session, case_id)
     key = content_hash({"case": case.id, "round": case.round, "tool": name, "args": raw_args})
@@ -60,7 +78,13 @@ def call_tool(
         return _refuse(session, case, who, name, raw_args, f"Invalid arguments: {problems}")
 
     if tool.rule.tier is Tier.READ:
-        return _read(session, case, who, tool, decision.reason)
+        if tool.remote is None:
+            assert tool.read is not None  # noqa: S101 (guaranteed by the registry)
+            return _save(session, case, who, tool, decision.reason, tool.read(session, case))
+        if answer is None:
+            return ToolOutcome(Effect.ALLOW, decision.reason, lookup=tool.remote.lookup(case))
+        found = tool.remote.read(case, answer.document)
+        return _save(session, case, who, tool, decision.reason, [found])
 
     action_id = session.scalars(
         insert(Action)
@@ -98,11 +122,10 @@ def _refuse(
     return ToolOutcome(Effect.DENY, reason)
 
 
-def _read(session: Session, case: Case, who: Who, tool: Tool, reason: str) -> ToolOutcome:
-    assert tool.read is not None  # noqa: S101 (the registry guarantees it for read tools)
-    ids = [
-        store_evidence(session, case, tool.rule.name, found) for found in tool.read(session, case)
-    ]
+def _save(
+    session: Session, case: Case, who: Who, tool: Tool, reason: str, found: list[Found]
+) -> ToolOutcome:
+    ids = [store_evidence(session, case, tool.rule.name, item) for item in found]
     detail = {"tool": tool.rule.name, "effect": Effect.ALLOW, "evidence_ids": ids}
     record(session, case, who, "tool_call", detail)
     return ToolOutcome(Effect.ALLOW, reason, ids)
