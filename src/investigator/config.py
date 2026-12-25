@@ -32,6 +32,8 @@ class WorkerSettings(_Settings):
     gateway_timeout_seconds: float = 70
     # Wait this long before the second try, then twice as long each time. Four tries in all.
     gateway_retry_seconds: float = 2
+    # Wait this long before every read, so that people can watch, or stop the Worker halfway.
+    demo_pause_seconds: float = 0
     # Language models. Only a version that uses one needs any of this.
     openrouter_url: str = "https://openrouter.ai/api/v1"
     openrouter_api_key: str = Field(

@@ -5,19 +5,21 @@ key, which the Worker process never has.
 """
 
 import hmac
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from decimal import Decimal
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from dbos import DBOSClient
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine, create_engine, func, select, text
 from sqlalchemy.orm import Session
 
-from investigator import intake, release, review
+from investigator import dashboard, intake, release, review
 from investigator.case_file import CaseNotFoundError
 from investigator.config import api_settings
 from investigator.intake import Enqueue, EventIn
@@ -236,6 +238,29 @@ def post_retry(case_id: int, body: NoteIn, db: Db, who: Reviewer, enqueue: Queue
     return {"status": "investigating"}
 
 
+# ---------- what the dashboard shows ----------
+
+
+@app.get("/work")
+def get_work(db: Db, _: Reviewer) -> dict[str, Any]:
+    return dashboard.work(db)
+
+
+@app.get("/activity")
+def get_activity(
+    db: Db,
+    _: Reviewer,
+    group: Literal["blocked", "recovery", "human", "follow_up", "duplicates"] | None = None,
+    before: int | None = None,
+) -> dict[str, Any]:
+    return dashboard.activity(db, group, before)
+
+
+@app.get("/permissions")
+def get_permissions(db: Db, _: Reviewer) -> dict[str, Any]:
+    return dashboard.permissions(db)
+
+
 # ---------- the Worker's limits: kill switch and autonomy ----------
 
 
@@ -280,6 +305,11 @@ def post_challenger(body: ChallengerIn, db: Db, who: Reviewer) -> dict[str, str 
     return {"challenger": body.version}
 
 
+@app.get("/versions/comparisons")
+def get_comparisons(db: Db, _: Reviewer) -> list[dict[str, Any]]:
+    return dashboard.comparisons(db)
+
+
 @app.post("/versions/comparisons", status_code=201)
 def post_comparison(body: release.Report, db: Db, who: Reviewer) -> dict[str, int]:
     return {"comparison_id": release.submit_comparison(db, body, who)}
@@ -311,3 +341,30 @@ def summary(db: Db, _: Reviewer) -> dict[str, int]:
 
 def _row(row: Base) -> dict[str, Any]:
     return {column.key: getattr(row, column.key) for column in row.__table__.columns}
+
+
+# ---------- the dashboard itself: plain files, no data ----------
+
+
+@app.middleware("http")
+async def protect_dashboard(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """The dashboard shows text that strangers typed. It never treats that as HTML, and if it ever
+    did, the browser would still refuse to run a script from it."""
+    response = await call_next(request)
+    if request.url.path.startswith("/dashboard"):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.get("/", include_in_schema=False)
+def home() -> RedirectResponse:
+    return RedirectResponse("/dashboard/")
+
+
+app.mount("/dashboard", StaticFiles(directory=Path(__file__).parent / "web", html=True))

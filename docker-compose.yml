@@ -44,6 +44,7 @@ services:
     command: ["python", "-m", "investigator.worker"]
     environment:
       INVESTIGATOR_WORKER_DATABASE_URL: postgresql+psycopg://investigator_worker:worker-local@db:5432/investigator
+      INVESTIGATOR_DEMO_PAUSE_SECONDS: ${DEMO_PAUSE_SECONDS:-0}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       INVESTIGATOR_OLLAMA_URL: http://host.docker.internal:11434/v1
     extra_hosts: ["host.docker.internal:host-gateway"] # Ollama runs on your computer, not in Docker

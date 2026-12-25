@@ -8,7 +8,7 @@ flowchart LR
     gateway -->|held returns| feed[feed.py] -->|event| api
     gateway -->|one record| flow
     customer[Customer reply] --> api
-    human[Reviewer] -->|decide, close, set limits| api
+    human[Reviewer] -->|decide, close, set limits| web[dashboard] --> api
 
     subgraph API process
         api[api.py] --> intake[intake.py]

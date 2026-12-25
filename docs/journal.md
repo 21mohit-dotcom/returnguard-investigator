@@ -2,6 +2,29 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 26 December 2026: a dashboard about the Worker, not about risk
+
+**Goal.** Let someone who has never seen the project follow the Worker's whole job on a screen.
+
+**What changed from the plan**
+
+| Plan | Now | Why |
+|---|---|---|
+| Only an API and scripts, because the goal is not another dashboard | A dashboard whose subject is the Worker | A trace in a terminal proves that it works, but nobody can follow it. There are still no risk charts. |
+| A list of trace lines | Three lanes: outside, Worker, human | The list was complete and unreadable. The question a viewer has is who is acting now. |
+
+**What broke**
+
+- *The first story of a case had twelve steps, and half said the same thing twice.* The Worker records an
+  action and then the change of state it causes. The database keeps both; the screen tells it once.
+- *A crash was impossible to show.* With rules an investigation takes less than a second, so nobody can
+  stop the Worker halfway by hand. An optional pause between the reads makes it watchable.
+
+**Checked by**
+
+- A real browser: signing in, approving, rejecting, closing without a note (refused), changing the level,
+  a killed Worker, and a customer note full of HTML that stayed text.
+
 ## 26 December 2026: the first real answers
 
 **Goal.** See what a real model does, with ten dev cases first.

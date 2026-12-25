@@ -289,6 +289,7 @@ def investigate(case_id: int, round_: int) -> str:
 def _work(case_id: int, plan: Plan, shadow: "Shadow") -> str:
     version = plan.version
     for name in plan.reads:
+        time.sleep(settings.demo_pause_seconds)
         read = use_tool(case_id, version, name, {})
         if read.lookup is not None:
             read = use_tool(case_id, version, name, {}, ask_gateway(read.lookup))

@@ -50,6 +50,19 @@ docker compose kill worker
 docker compose start worker
 ```
 
+## Watch it work
+
+![A case in the dashboard](docs/images/case.png)
+
+Open http://localhost:8010, sign in with `local-reviewer-key`, and let made-up transactions come in:
+
+```bash
+uv run python scripts/live.py
+```
+
+The dashboard shows each case from the event to the human's decision, what was blocked, what recovered
+after a crash, and whether a new version may take over. [More about it](docs/dashboard.md)
+
 ## See a new version earn its place
 
 ```bash
@@ -174,11 +187,12 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 | `intake.py` | events and customer replies |
 | `review.py` | what humans do |
 | `api.py` | HTTP endpoints |
+| `dashboard.py`, `web/` | the dashboard: what it asks, and the page itself |
 | `models.py` | database tables |
 
 `evaluation/` holds the made-up cases, their true answers and the scoring. The Worker never sees it.
 
-More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [decisions](docs/adr) · [journal](docs/journal.md)
+More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [decisions](docs/adr) · [journal](docs/journal.md)
 
 ## Limits of this version
 
