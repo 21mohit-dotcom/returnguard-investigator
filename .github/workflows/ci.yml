@@ -56,6 +56,15 @@ jobs:
       - run: docker compose up --detach --wait db
       - run: uv run --frozen python -m evaluation.compare --split ${{ matrix.split }} --check
 
+  rehearsal:
+    name: The language-model versions, with stand-in answers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: docker compose up --detach --wait db
+      - run: uv run --frozen python -m evaluation.rehearsal
+
   compose:
     name: The README quickstart works
     runs-on: ubuntu-latest

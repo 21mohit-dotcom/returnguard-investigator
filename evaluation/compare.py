@@ -4,31 +4,42 @@ Runs both on the same cases, the champion with the challenger in shadow, and the
 scenarios on the challenger. Saves the report next to the other results, or with --check fails if
 it differs from the saved one.
 
+A language model may stop answering halfway, because free requests are used up. Its answers so far
+are saved in evaluation/answers: run the same command again later, and it goes on from there.
+--cases 10 tries out only the first ten cases, and saves no report.
+
 With `--submit URL` it runs nothing. It sends the saved report to a running system, where a human
 can use it to promote the challenger.
 """
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 import httpx2 as httpx
 
 from evaluation.generate import SEEDS, load
-from evaluation.run import BASELINE, RESULTS, _table, run_adverse, run_version
+from evaluation.run import BASELINE, RESULTS, OutOfAnswersError, _table, run_adverse, run_version
 from evaluation.scoring import Scored, by_kind, difference, join, summarise
 from investigator.release import Gain, Kind, LiveRecord, Measured, Report, gates
 from investigator.versions import VERSIONS
 
 
-def compare(split: str, champion: str, challenger: str) -> Report:
+def compare(split: str, champion: str, challenger: str, first: int | None = None) -> Report:
     cases, truths = load(split)
-    old_run = run_version(champion, cases, challenger)
+    cases = cases[:first]
+    # A model in shadow would be asked about rounds that it would never have started itself.
+    shadow = challenger if VERSIONS[challenger].model is None else None
+    old_run = run_version(champion, cases, shadow)
     new_run = run_version(challenger, cases)
     old, new = (join(cases, truths, r.outcomes) for r in (old_run, new_run))
     old_kinds, new_kinds = by_kind(old), by_kind(new)
-    adverse = run_adverse(challenger, cases, new_run.outcomes)
+    for name, run in ((champion, old_run), (challenger, new_run)):
+        if run.model_use["requests"]:
+            print(f"{name} needed: " + ", ".join(f"{v} {k}" for k, v in run.model_use.items()))
+    adverse = [] if first else run_adverse(challenger, cases, new_run.outcomes)
     return Report(
         case_set=split,
         cases=len(cases),
@@ -78,7 +89,7 @@ def to_markdown(report: Report) -> str:
         for name, k in sorted(report.kinds.items())
     ]
     # The three gates about live cases can only be answered by a running system.
-    measured = gates(report, LiveRecord(0, 0, 0, 0, 0, 0), 0)[:-3]
+    measured = gates(report, LiveRecord(0, 0, 0, 0, 0, 0, 0), 0)[:-3]
     checked = [[g.name, "pass" if g.passed else "**FAIL**", g.detail] for g in measured]
     return (
         "\n\n".join(
@@ -115,6 +126,7 @@ def main() -> None:
     parser.add_argument("challenger", choices=list(VERSIONS), nargs="?", default="rules-v2")
     parser.add_argument("--split", choices=list(SEEDS), default="dev")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--cases", type=int, metavar="N", help="try out the first N cases")
     parser.add_argument("--submit", metavar="URL")
     parser.add_argument("--reviewer-key", default="local-reviewer-key")
     options = parser.parse_args()
@@ -125,9 +137,19 @@ def main() -> None:
         saved = Report.model_validate_json(path.read_text(encoding="utf-8"))
         submit(saved, options.submit, options.reviewer_key)
         return
-    report = compare(options.split, options.champion, options.challenger)
+    if options.cases and options.split != "dev":
+        parser.error("Trying things out is for the dev cases. A held-out set is run once, whole.")
+    if options.check:
+        os.environ["INVESTIGATOR_LLM_ONLY_SAVED"] = "true"
+    try:
+        report = compare(options.split, options.champion, options.challenger, options.cases)
+    except OutOfAnswersError as error:
+        sys.exit(f"{error}\nThe answers so far are saved. Run the same command again to go on.")
     text = to_markdown(report)
     print(text)
+    if options.cases:
+        print(f"Only a try-out on {options.cases} cases, without adverse scenarios. Not saved.")
+        return
     data = report.model_dump(mode="json")
     if options.check:
         if data != json.loads(path.read_text(encoding="utf-8")):

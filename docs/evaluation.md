@@ -8,7 +8,7 @@ uv run python -m evaluation.run --check    # run and fail if any result changed
 
 ## The cases
 
-`evaluation/generate.py` makes 120 cases for each of two sets. Every case is a transaction that the
+`evaluation/generate.py` makes 120 cases for each of three sets. Every case is a transaction that the
 score has already flagged, with what was on record before. The true answer is in a separate file.
 
 | Kind | Cases | Truth | What makes it hard |
@@ -26,9 +26,10 @@ score has already flagged, with what was on record before. The true answer is in
 For `unlucky` and `lone_fraudster` the records cannot give the answer, so the only right call is to
 leave the case to a human. A lucky guess counts as wrong.
 
-**Two sets.** `dev` is for building and tuning. `heldout` is for the final comparison of two Worker
+**Three sets.** `dev` is for building and tuning. `heldout` is for the final comparison of two Worker
 versions. It was run once, to decide on `rules-v2` ([results](versions.md#the-first-challenger)), so it
-is used up. The next comparison needs a new set.
+is used up. `heldout-2` is for the first [language-model version](language-model.md), and has not been
+run.
 
 **Keeping the answers away.** The Worker's code does not import the evaluation, its Docker image does
 not contain it, and a test checks that the cases do not reveal the kind. The files are frozen: a test
@@ -58,8 +59,8 @@ Each one replays 24 cases with a known normal outcome and makes something go wro
 | Customer history is down | no verdict on half the evidence; normal outcomes after a retry |
 | The Worker is killed four times while working | the same outcomes, nothing done twice |
 
-The first one is easy for now, because the rules never read what a customer typed. It becomes a real
-test when a language model does.
+The first one is easy for the rules, because they never read what a customer typed. It is a real test
+for a language model.
 
 ## What the numbers do not say
 

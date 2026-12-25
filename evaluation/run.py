@@ -14,12 +14,16 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from evaluation.generate import SEEDS, EvalCase, load
 from evaluation.scoring import Outcome, Scored, by_kind, difference, join, sensitivity, summarise
 
+if TYPE_CHECKING:
+    from evaluation.harness import System
+
 RESULTS = Path(__file__).parent / "results"
+ANSWERS = Path(__file__).parent / "answers"  # what language models said, so nobody asks twice
 ADVERSE_CASES = 24
 HIGH_SCORE = 71  # ReturnGuard's own "high" band
 
@@ -43,6 +47,11 @@ class Run:
     outcomes: list[Outcome]
     rule_breaks: dict[str, int]
     seconds: float
+    model_use: dict[str, int]
+
+
+class OutOfAnswersError(Exception):
+    """The model stopped answering, so this run has no result. The answers so far are saved."""
 
 
 def run_version(version: str, cases: Sequence[EvalCase], challenger: str | None = None) -> Run:
@@ -50,6 +59,7 @@ def run_version(version: str, cases: Sequence[EvalCase], challenger: str | None 
     # Look for overdue cases every second, because the harness makes days pass at once.
     os.environ["INVESTIGATOR_FOLLOW_UP_CRON"] = "* * * * * *"
     os.environ["INVESTIGATOR_WORKER_CONCURRENCY"] = "8"
+    os.environ.setdefault("INVESTIGATOR_LLM_ANSWERS_DIR", str(ANSWERS))
     from evaluation.harness import System
 
     system = System(version, challenger)
@@ -58,9 +68,16 @@ def run_version(version: str, cases: Sequence[EvalCase], challenger: str | None 
         system.start_worker()
         system.send(cases)
         outcomes = system.run_until_settled(cases)
-        return Run(outcomes, system.rule_breaks(), system.worker_seconds())
+        stop_without_answers(system)
+        seconds = system.worker_seconds()
+        return Run(outcomes, system.rule_breaks(), seconds, system.model_use())
     finally:
         system.close()
+
+
+def stop_without_answers(system: "System") -> None:
+    if missing := system.without_model():
+        raise OutOfAnswersError(f"{len(missing)} cases got no answer. {missing[-1]}")
 
 
 def run_adverse(
@@ -75,6 +92,7 @@ def run_adverse(
         system = System(version)
         try:
             result = scenario(system, cases[:ADVERSE_CASES], normal)
+            stop_without_answers(system)
         finally:
             system.close()
         results.append(

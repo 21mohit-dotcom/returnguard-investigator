@@ -18,6 +18,7 @@ from investigator.assessment import (
     HIGH_SCORE,
     Assessment,
     ClaimDraft,
+    Item,
     Label,
     Recommendation,
     ask_or_hand_over,
@@ -26,14 +27,13 @@ from investigator.assessment import (
     latest,
     outside_records,
 )
-from investigator.models import Evidence
 
 STRONG_LINKS = ("payout_account", "device")
 SPLIT_TRANSFERS = 4  # this many just under the limit in one day, counting this one
 RING_NEWCOMERS = 3  # this many other new customers on the same payout account
 
 
-def assess_with_patterns(evidence: Sequence[Evidence]) -> Assessment:
+def assess_with_patterns(evidence: Sequence[Item], _: Sequence[str] = ()) -> Assessment:
     transaction = latest(evidence, "get_transaction")
     history = latest(evidence, "get_customer_history")
     links = latest(evidence, "find_linked_customers")
@@ -43,7 +43,7 @@ def assess_with_patterns(evidence: Sequence[Evidence]) -> Assessment:
     if conflict := conflict_between_sources(transaction, outside, facts):
         return conflict
 
-    def fraud(why: str, assumption: str, *cited: Evidence) -> Assessment:
+    def fraud(why: str, assumption: str, *cited: Item) -> Assessment:
         claim = ClaimDraft(assumption, Label.ASSUMPTION, [e.id for e in cited])
         return Assessment(Recommendation.FRAUD, why, [*facts, claim])
 

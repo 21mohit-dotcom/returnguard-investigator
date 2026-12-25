@@ -29,7 +29,7 @@ flowchart LR
     champion -->|one call| back[Previous champion]
 ```
 
-**Shadow.** After the champion has judged a case, the challenger judges the same evidence. Its opinion
+**Shadow.** After the champion has acted on a case, the challenger judges the same evidence. Its opinion
 goes to the table `judgements` and nowhere else. The reviewer does not see it on the case, because
 that would change their decision and spoil the comparison. If the challenger crashes, the case goes on
 and the crash counts against it.
@@ -38,6 +38,7 @@ and the crash counts against it.
 
 | Gate | Why |
 |---|---|
+| At least 100 test cases | A handful can look perfect by luck |
 | More right calls, and the 95% interval is above zero | Better, not lucky |
 | No more honest customers accused | Harm to people is not traded for a better average |
 | No more fraud value missed | The business goal |
@@ -77,7 +78,7 @@ someone who knew what kinds of fraud the made-up cases contain, and the held-out
 same generator. A real fraudster would send five transfers of ₹4,000.
 
 **The held-out cases are used up.** They were run once for this decision, after the rules and gates
-had been committed. The next version needs a new set with a new seed.
+had been committed. `heldout-2`, with a new seed, is waiting for the next version.
 
 `rules-v1` is still what a new installation starts with. Promoting is a human's decision, also here.
 

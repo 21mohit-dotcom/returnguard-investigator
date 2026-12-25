@@ -2,6 +2,44 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 26 December 2026: everything around a language model
+
+**Goal.** Let a language model judge cases, with free models only and before having a key. So this part
+was built and tested with a stand-in. **No real model has been measured yet.**
+
+**What changed from the plan**
+
+| Plan | Now | Why |
+|---|---|---|
+| One provider with a free key | OpenRouter for small runs, Ollama on a laptop for full ones | The first provider was not available, and OpenRouter gives 50 free requests a day. One evaluation needs more. |
+| The challenger judges next to the champion | It judges after the champion has acted | A model can take minutes. The case would have waited for an opinion that changes nothing. |
+| The database lock is held while judging | The model is asked outside any transaction | The same minutes. A reviewer could not have touched the case. |
+
+**What broke**
+
+- *An obedient stand-in passed every permission check.* It does what a customer's note says, so it
+  called an attacker's case legitimate. No rule was broken and a human still had to decide, but the
+  proposal was wrong. Only the adverse scenario noticed. Permissions limit the damage of a bad judge;
+  they do not make it a good one. Both checks are needed.
+- *Tests reached for the wrong database.* A test took one constant from the adverse scenarios, and that
+  import silently pointed all settings at the evaluation's database. The constant now lives with the
+  other made-up data, where importing it does nothing.
+- *A check for misquotes would have punished correct claims.* The model sees `other-customer-1`, and the
+  1 counted as a number without a source. Digits that are part of a name are now left out.
+
+**Checked by**
+
+- A rehearsal with a small daily limit: it stops, goes on the next day, asks nothing twice, and gives the
+  same outcomes from saved answers alone.
+- Killing the Worker four times during a run with the stand-in: same outcomes, nothing done twice.
+- `rules-v1` and `rules-v2` give exactly the same scores as before. Their fingerprints changed, because
+  the shared file with the check on claims changed, so both comparisons were run again. The held-out
+  numbers did not decide anything new.
+
+**Open questions**
+
+- How good either model is. That needs the first real run.
+
 ## 26 December 2026: versions of the whole Worker
 
 **Goal.** Take ReturnGuard's champion and challenger from one model to the whole Worker, with a human

@@ -10,7 +10,8 @@ ReturnGuard gives a transaction a risk score, and this Worker finds out what is 
 > **Status: a working Worker with rule-based judgement.** The case workflow, permission checks,
 > approvals, follow-up and crash recovery work and are tested. The Worker reads records from
 > ReturnGuard and Apache Fineract, and cannot write to either. New versions run in shadow, are
-> measured against the current one, and need a human to be promoted. A language model comes next.
+> measured against the current one, and need a human to be promoted. The
+> language-model versions are built but not measured yet: so far only a stand-in has answered.
 > See [what comes next](#what-comes-next).
 
 ## What the Worker can never do
@@ -58,6 +59,17 @@ uv run python scripts/demo_versions.py
 `rules-v2` starts in shadow, is refused, watches 21 live cases, passes the gates, is promoted by a
 human, handles a case, and is taken back with one call.
 [Example output](docs/traces/versions.md) · [How it works](docs/versions.md)
+
+## Let a language model judge
+
+```bash
+uv run python -m evaluation.rehearsal     # with stand-in answers, no key and no model needed
+```
+
+Two versions use a free language model, one through OpenRouter and one on your own computer with
+Ollama. The model only weighs the evidence. It has no tools, and code checks its citations and numbers.
+Answers are saved, so a run that hits a daily limit goes on the next day.
+[How it works and how to run it](docs/language-model.md)
 
 ## Run it with ReturnGuard and Fineract
 
@@ -156,6 +168,8 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 | `gateway.py` | the read-only gateway to ReturnGuard and Fineract |
 | `feed.py` | brings in returns that ReturnGuard has put on hold |
 | `versions.py`, `patterns.py` | every version of the Worker, and the judgement of the second one |
+| `llm.py` | asks a language model, saves answers, respects free limits |
+| `model_judge.py`, `prompts/` | what a model gets to see, and what its answer may lead to |
 | `release.py` | shadow record, gates, promotion and going back |
 | `intake.py` | events and customer replies |
 | `review.py` | what humans do |
@@ -164,7 +178,7 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 
 `evaluation/` holds the made-up cases, their true answers and the scoring. The Worker never sees it.
 
-More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [decisions](docs/adr) · [journal](docs/journal.md)
+More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [decisions](docs/adr) · [journal](docs/journal.md)
 
 ## Limits of this version
 
@@ -180,5 +194,5 @@ More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) �
 
 ## What comes next
 
-1. A language-model investigator that has to beat the rules, using the same shadow and gates.
+1. The first real run of the language-model versions. They have to beat the rules, through the same gates.
 2. Search over past cases, and quality checks that let the Worker earn level 3.

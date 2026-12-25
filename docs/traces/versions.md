@@ -6,6 +6,7 @@ Printed by `scripts/demo_versions.py` on 26 December 2026, on an empty database 
 === 1. rules-v2 starts in shadow ===
 
 === 2. Promote it at once? ===
+  pass  Enough test cases: 120, at least 100 needed
   pass  More right calls, beyond chance: +31% (95% interval +22% to +39%)
   pass  No more honest customers accused: 3% before, 0% now
   pass  No more fraud missed: 18% of the value before, 0% now
@@ -18,9 +19,10 @@ Printed by `scripts/demo_versions.py` on 26 December 2026, on an empty database 
   Promote: 409 {"detail": "Not promoted. Enough live cases in shadow: 0 of 20"}
 
 === 3. Live cases, handled by rules-v1 ===
-  Live so far: judged by both 21, challenger failed 0, same recommendation 17, closed by humans 4, champion contradicted 4, challenger contradicted 0
+  Live so far: judged by both 21, challenger failed 0, challenger unavailable 0, same recommendation 17, closed by humans 4, champion contradicted 4, challenger contradicted 0
 
 === 4. Promote it now? ===
+  pass  Enough test cases: 120, at least 100 needed
   pass  More right calls, beyond chance: +31% (95% interval +22% to +39%)
   pass  No more honest customers accused: 3% before, 0% now
   pass  No more fraud missed: 18% of the value before, 0% now
@@ -33,15 +35,15 @@ Printed by `scripts/demo_versions.py` on 26 December 2026, on an empty database 
   Promote: 201 {"champion": "rules-v2"}
 
 Case 22: awaiting_approval
-  21:13:05.402  system  case_opened       event_id=next-f738a6, risk_score=62, exposure_inr=4900, expected_loss_inr=3038.00
-  21:13:06.083  worker  transition        to=investigating, from=new, reason=Picked up from the queue.
-  21:13:06.098  worker  tool_call         tool=get_transaction, effect=allow, evidence_ids=[64]
-  21:13:06.116  worker  tool_call         tool=get_customer_history, effect=allow, evidence_ids=[65]
-  21:13:06.137  worker  tool_call         tool=find_linked_customers, effect=allow, evidence_ids=[66]
-  21:13:06.223  worker  tool_call         tool=find_transfer_patterns, effect=allow, evidence_ids=[67]
-  21:13:06.246  worker  assessment        rationale=4 transfers in one day were just under the ₹5000 limit., recommendation=fraud
-  21:13:06.285  worker  tool_call         tool=propose_disposition, effect=needs_approval, reason=A human must approve this.
-  21:13:06.285  worker  transition        to=awaiting_approval, from=investigating, reason=Proposed propose_disposition.
+  21:33:51.579  system  case_opened       event_id=next-0d9d9d, risk_score=62, exposure_inr=4900, expected_loss_inr=3038.00
+  21:33:52.396  worker  transition        to=investigating, from=new, reason=Picked up from the queue.
+  21:33:52.407  worker  tool_call         tool=get_transaction, effect=allow, evidence_ids=[64]
+  21:33:52.418  worker  tool_call         tool=get_customer_history, effect=allow, evidence_ids=[65]
+  21:33:52.431  worker  tool_call         tool=find_linked_customers, effect=allow, evidence_ids=[66]
+  21:33:52.444  worker  tool_call         tool=find_transfer_patterns, effect=allow, evidence_ids=[67]
+  21:33:52.469  worker  assessment        rationale=4 transfers in one day were just under the ₹5000 limit., recommendation=fraud
+  21:33:52.487  worker  tool_call         tool=propose_disposition, effect=needs_approval, reason=A human must approve this.
+  21:33:52.487  worker  transition        to=awaiting_approval, from=investigating, reason=Proposed propose_disposition.
   Claims:
     [verified_fact] Risk score 62/100, exposure ₹4900.00. Score reasons: none given. evidence=[64]
     [verified_fact] 3 earlier events worth ₹14700.00 in 90 days; no fraud confirmed by a human. evidence=[65]
@@ -51,8 +53,8 @@ Case 22: awaiting_approval
 
 === 5. Back to rules-v1 ===
   {'champion': 'rules-v1'}
-  21:12:56  start       champion rules-v1, challenger None, by setup: The first version
-  21:12:58  challenger  champion rules-v1, challenger rules-v2, by local-reviewer: Try it next to rules-v1.
-  21:13:05  promotion   champion rules-v2, challenger rules-v1, by local-reviewer: It sees split transfers and new rings.
-  21:13:06  rollback    champion rules-v1, challenger None, by local-reviewer: End of the demo.
+  21:33:42  start       champion rules-v1, challenger None, by setup: The first version
+  21:33:44  challenger  champion rules-v1, challenger rules-v2, by local-reviewer: Try it next to rules-v1.
+  21:33:51  promotion   champion rules-v2, challenger rules-v1, by local-reviewer: It sees split transfers and new rings.
+  21:33:52  rollback    champion rules-v1, challenger None, by local-reviewer: End of the demo.
 ```

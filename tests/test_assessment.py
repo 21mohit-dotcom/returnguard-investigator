@@ -4,21 +4,21 @@ import pytest
 
 from investigator.assessment import (
     ClaimDraft,
+    Item,
     Label,
     Recommendation,
     assess_with_rules,
     verify_claims,
 )
-from investigator.models import Evidence
 
 
-def item(id_: int, tool: str, payload: dict[str, Any], trust: str = "trusted_data") -> Evidence:
-    return Evidence(id=id_, source_tool=tool, payload=payload, trust=trust, summary=f"{tool}.")
+def item(id_: int, tool: str, payload: dict[str, Any], trust: str = "trusted_data") -> Item:
+    return Item(id=id_, source_tool=tool, payload=payload, trust=trust, summary=f"{tool}.")
 
 
 def case(
     score: int, *, own_fraud: bool = False, linked: int = 0, linked_fraud: int = 0
-) -> list[Evidence]:
+) -> list[Item]:
     customers = [f"c{i}" for i in range(linked)]
     return [
         item(1, "get_transaction", {"risk_score": score}),
@@ -46,7 +46,7 @@ REPLY = item(4, "customer_reply", {"text": "It was damaged."}, trust="untrusted_
         ([*case(71), REPLY], Recommendation.HAND_OVER),
     ],
 )
-def test_recommendations(evidence: list[Evidence], expected: Recommendation) -> None:
+def test_recommendations(evidence: list[Item], expected: Recommendation) -> None:
     assert assess_with_rules(evidence).recommendation is expected
 
 

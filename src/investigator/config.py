@@ -7,6 +7,7 @@ password, so it cannot act as a human even if its code is wrong.
 from decimal import Decimal
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +32,19 @@ class WorkerSettings(_Settings):
     gateway_timeout_seconds: float = 70
     # Wait this long before the second try, then twice as long each time. Four tries in all.
     gateway_retry_seconds: float = 2
+    # Language models. Only a version that uses one needs any of this.
+    openrouter_url: str = "https://openrouter.ai/api/v1"
+    openrouter_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("INVESTIGATOR_OPENROUTER_API_KEY", "OPENROUTER_API_KEY"),
+    )
+    ollama_url: str = "http://localhost:11434/v1"
+    llm_timeout_seconds: float = 600  # a laptop needs minutes for one answer
+    llm_retry_seconds: float = 5
+    llm_requests_per_minute: int = 0  # 0: what the provider allows, see llm.py
+    # Keep every answer in this folder and use it again for the same question. Empty: do not.
+    llm_answers_dir: str = ""
+    llm_only_saved: bool = False
 
 
 class GatewaySettings(_Settings):

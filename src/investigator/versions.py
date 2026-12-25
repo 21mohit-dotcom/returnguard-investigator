@@ -11,16 +11,22 @@ To add a version, add one entry to VERSIONS. Never edit one that has been in for
 import hashlib
 import inspect
 import json
-from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from investigator import assessment, tools
-from investigator.assessment import Assessment, assess_with_rules
-from investigator.models import Evidence
+from investigator import assessment, model_judge, tools
+from investigator.assessment import Judge, assess_with_rules
+from investigator.llm import Model
+from investigator.model_judge import judge_with
 from investigator.patterns import assess_with_patterns
 from investigator.policy import Tier
+
+# Free on OpenRouter in December 2026. Free models come and go: when this one goes, its saved
+# answers still show what it did, and a new version names a new model.
+GEMMA = Model("openrouter", "google/gemma-4-31b-it:free")
+# Small enough for a laptop without a graphics card. Private and unlimited, but slow.
+QWEN = Model("ollama", "qwen3.5:4b")
 
 BASIC_READS = ("get_transaction", "get_customer_history", "find_linked_customers")
 
@@ -30,8 +36,9 @@ class Version:
     name: str
     description: str
     reads: tuple[str, ...]  # on top of these, every version asks the system a case came from
-    judge: Callable[[Sequence[Evidence]], Assessment]
+    judge: Judge
     max_customer_reminders: int = 1
+    model: Model | None = None
 
     def __post_init__(self) -> None:
         for name in self.reads:
@@ -44,11 +51,17 @@ class Version:
         something else. It covers the judgement and the read tools, not what all versions share."""
         handlers = [tools.TOOLS[name].read for name in self.reads]
         files = {inspect.getfile(self.judge), assessment.__file__}
+        if self.model is not None:
+            files.add(str(model_judge.PROMPT))
         limits = [tools.HISTORY_DAYS, tools.TRANSFER_LIMIT_INR, tools.NEWCOMER_DAYS]
         parts = [
             json.dumps([self.name, self.judge.__name__, self.max_customer_reminders, limits]),
             *(inspect.getsource(handler) for handler in handlers if handler is not None),
-            *(Path(file).read_text(encoding="utf-8") for file in sorted(files)),
+            repr(self.model),
+            *(
+                Path(file).read_text(encoding="utf-8")
+                for file in sorted(files, key=lambda f: Path(f).name)
+            ),
         ]
         return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
@@ -82,6 +95,16 @@ VERSIONS: dict[str, Version] = {
             description="Also looks for split transfers and new rings; an address is a weak link.",
             reads=(*BASIC_READS, "find_transfer_patterns"),
             judge=assess_with_patterns,
+        ),
+        *(
+            Version(
+                name=name,
+                description=f"{model.name} weighs the evidence; code checks what it says.",
+                reads=(*BASIC_READS, "find_transfer_patterns"),
+                judge=judge_with(model),
+                model=model,
+            )
+            for name, model in (("gemma-v1", GEMMA), ("qwen-v1", QWEN))
         ),
     )
 }

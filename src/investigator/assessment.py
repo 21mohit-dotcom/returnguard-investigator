@@ -1,16 +1,17 @@
 """Weigh the evidence and recommend what to do next.
 
 `assess_with_rules` is the judgement of rules-v1, the first version. Every version returns the same
-kind of Assessment (see versions.py). verify_claims() then checks the
-result, whoever wrote it.
+kind of Assessment (see versions.py). verify_claims() then checks the result, whoever wrote it.
 """
 
-from collections.abc import Sequence
+import json
+import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from investigator.models import Evidence
+from investigator.llm import ModelRequest
 
 HIGH_SCORE = 71  # ReturnGuard's own "high" band
 
@@ -29,6 +30,17 @@ class Recommendation(StrEnum):
 
 
 @dataclass(frozen=True)
+class Item:
+    """One piece of evidence, as a judgement sees it."""
+
+    id: int
+    source_tool: str
+    trust: str
+    summary: str
+    payload: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class ClaimDraft:
     text: str
     label: Label
@@ -43,7 +55,12 @@ class Assessment:
     question: str | None = None
 
 
-def assess_with_rules(evidence: Sequence[Evidence]) -> Assessment:
+# A judgement gets the evidence, and the texts a model has answered so far. It returns either its
+# assessment or the next request for the model. It touches nothing else, so it can safely run again.
+Judge = Callable[[Sequence[Item], Sequence[str]], Assessment | ModelRequest]
+
+
+def assess_with_rules(evidence: Sequence[Item], _: Sequence[str] = ()) -> Assessment:
     """`evidence` is this round's evidence plus anything the customer has replied."""
     transaction = latest(evidence, "get_transaction")
     history = latest(evidence, "get_customer_history")
@@ -90,22 +107,22 @@ def assess_with_rules(evidence: Sequence[Evidence]) -> Assessment:
 # ---------- shared by all rule-based versions ----------
 
 
-def latest(evidence: Sequence[Evidence], tool: str) -> Evidence:
+def latest(evidence: Sequence[Item], tool: str) -> Item:
     """The trusted record from one tool. Text a customer typed is never picked up here."""
     return [e for e in evidence if e.source_tool == tool and e.trust == "trusted_data"][-1]
 
 
-def outside_records(evidence: Sequence[Evidence]) -> list[Evidence]:
+def outside_records(evidence: Sequence[Item]) -> list[Item]:
     """Records from ReturnGuard or Fineract, if those were asked."""
     return [e for e in evidence if e.trust == "trusted_data" and "conflicts" in e.payload]
 
 
-def facts_from(evidence: Sequence[Evidence]) -> list[ClaimDraft]:
+def facts_from(evidence: Sequence[Item]) -> list[ClaimDraft]:
     return [ClaimDraft(e.summary, Label.FACT, [e.id]) for e in evidence]
 
 
 def conflict_between_sources(
-    transaction: Evidence, outside: Sequence[Evidence], facts: list[ClaimDraft]
+    transaction: Item, outside: Sequence[Item], facts: list[ClaimDraft]
 ) -> Assessment | None:
     """Which source is right decides everything else, and no rule here can know that."""
     conflicts = " ".join(c for e in outside for c in e.payload["conflicts"])
@@ -123,7 +140,7 @@ def conflict_between_sources(
     )
 
 
-def ask_or_hand_over(evidence: Sequence[Evidence], facts: list[ClaimDraft]) -> Assessment:
+def ask_or_hand_over(evidence: Sequence[Item], facts: list[ClaimDraft]) -> Assessment:
     """The records cannot settle it: ask the customer once, then leave it to a human."""
     gap = ClaimDraft(
         "Nothing on record explains why this transaction looks risky.", Label.INSUFFICIENT, []
@@ -154,11 +171,11 @@ class Verified:
     downgraded: list[dict[str, Any]]
 
 
-def verify_claims(claims: Sequence[ClaimDraft], evidence: Sequence[Evidence]) -> Verified:
+def verify_claims(claims: Sequence[ClaimDraft], evidence: Sequence[Item]) -> Verified:
     """A fact must cite evidence from this case, and at least one cited item must be trusted data.
 
-    A claim that fails is kept but downgraded to an assumption, and citations to evidence that
-    does not exist are dropped. The trace shows both.
+    Its numbers must be in what it cites. A claim that fails is kept but downgraded to an
+    assumption, and citations to evidence that does not exist are dropped. The trace shows both.
     """
     known = {e.id: e for e in evidence}
     checked: list[ClaimDraft] = []
@@ -172,8 +189,30 @@ def verify_claims(claims: Sequence[ClaimDraft], evidence: Sequence[Evidence]) ->
             problem = f"cites evidence that is not in this case: {invented}"
         elif label is Label.FACT and not any(known[i].trust == "trusted_data" for i in real):
             problem = "has no trusted source"
+        elif label is Label.FACT and (
+            wrong := unsupported_numbers(claim.text, [known[i] for i in real])
+        ):
+            problem = f"quotes numbers that its source does not have: {', '.join(wrong)}"
         if problem:
             label = Label.ASSUMPTION if label is Label.FACT else label
             downgraded.append({"claim": claim.text, "problem": problem})
         checked.append(ClaimDraft(claim.text, label, real))
     return Verified(checked, downgraded)
+
+
+# A whole number or decimal, with or without thousands separators. Not the 1 in "E1" or "dev-1".
+_NUMBER = re.compile(r"(?<![\w.-])\d[\d,]*(?:\.\d+)?")
+
+
+def unsupported_numbers(text: str, sources: Sequence[Item]) -> list[str]:
+    """Numbers in `text` that appear in none of the sources. Catches misquotes and made-up sums."""
+
+    def value(number: str) -> float:
+        return float(number.replace(",", ""))
+
+    known = {
+        value(n)
+        for item in sources
+        for n in _NUMBER.findall(f"{item.summary} {json.dumps(item.payload)}")
+    }
+    return [n.rstrip(",") for n in _NUMBER.findall(text) if value(n) not in known]

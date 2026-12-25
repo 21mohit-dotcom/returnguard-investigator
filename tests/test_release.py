@@ -48,7 +48,7 @@ def report(**changes: Any) -> dict[str, Any]:
     return good
 
 
-LIVE = LiveRecord(20, 0, 15, 10, 2, 2)
+LIVE = LiveRecord(20, 0, 0, 15, 10, 2, 2)
 
 
 def failing(changes: dict[str, Any], live: LiveRecord = LIVE) -> list[str]:
@@ -59,6 +59,7 @@ def failing(changes: dict[str, Any], live: LiveRecord = LIVE) -> list[str]:
 @pytest.mark.parametrize(
     ("changes", "gate"),
     [
+        ({"cases": 99}, "Enough test cases"),
         ({"right_gain__low": 0.0}, "More right calls, beyond chance"),
         ({"challenger__honest_accused": 0.06}, "No more honest customers accused"),
         ({"challenger__fraud_value_missed": 0.31}, "No more fraud missed"),
@@ -124,6 +125,16 @@ def judgements(database: sa.Engine, case_id: int) -> dict[str, Any]:
         return {r.role: r for r in connection.execute(query, {"i": case_id})}
 
 
+def both_judgements(database: sa.Engine, case_id: int) -> dict[str, Any]:
+    """The challenger judges after the champion has acted, so it can be a moment later."""
+    wait_until(lambda: len(judgements(database, case_id)) == 2)
+    return judgements(database, case_id)
+
+
+def in_shadow(api: Api, count: int) -> None:
+    wait_until(lambda: versions(api)["live"]["judged_by_both"] == count)
+
+
 def close(api: Api, file: dict[str, Any], outcome: str) -> None:
     case_id, approval = file["case"]["id"], file["approvals"][0]["id"]
     api.post(f"/approvals/{approval}/decision", decision="rejected", note="Checking myself.")
@@ -148,7 +159,7 @@ def promote(api: Api, comparison: int) -> Any:
 
 def test_a_challenger_in_shadow_changes_nothing(shadowed: Api, clean: sa.Engine) -> None:
     file = split_transfers(shadowed)
-    both = judgements(clean, file["case"]["id"])
+    both = both_judgements(clean, file["case"]["id"])
     assert both["champion"].recommendation == "legit"
     assert both["challenger"].recommendation == "fraud"
     # The case shows only the champion: one proposal, its evidence, and no hint of a second opinion.
@@ -161,13 +172,13 @@ def test_a_challenger_in_shadow_changes_nothing(shadowed: Api, clean: sa.Engine)
 def test_a_challenger_that_fails_does_not_disturb_the_case(
     shadowed: Api, clean: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def broken(_: Any) -> Any:
+    def broken(*_: Any) -> Any:
         raise ZeroDivisionError("oops")
 
     monkeypatch.setitem(VERSIONS, "rules-v2", replace(VERSIONS["rules-v2"], judge=broken))
     file = shadowed.wait_for(shadowed.send(risk_score=50), "awaiting_approval")
     assert "failure" not in kinds(file)
-    failed = judgements(clean, file["case"]["id"])["challenger"]
+    failed = both_judgements(clean, file["case"]["id"])["challenger"]
     assert failed.recommendation is None
     assert "oops" in failed.detail["error"]
 
@@ -180,16 +191,19 @@ def test_the_kill_switch_also_stops_the_shadow(shadowed: Api, clean: sa.Engine) 
 
 def test_promotion_and_the_way_back(shadowed: Api, clean: sa.Engine) -> None:
     close(shadowed, split_transfers(shadowed), "fraud")
+    in_shadow(shadowed, 1)
     comparison = submit(shadowed)
     refused = promote(shadowed, comparison)
     assert refused.status_code == 409
     assert "Enough live cases in shadow: 1 of 3" in refused.json()["detail"]
 
     enough_cases(shadowed)
+    in_shadow(shadowed, 4)
     now = versions(shadowed)
     assert now["live"] == {
         "judged_by_both": 4,
         "challenger_failed": 0,
+        "challenger_unavailable": 0,
         "same_recommendation": 3,
         "closed_by_humans": 1,
         "champion_contradicted": 1,
@@ -284,7 +298,7 @@ def test_a_promotion_does_not_change_a_case_halfway(
 ) -> None:
     """The version is switched while rules-v1 is judging. That round stays with rules-v1."""
 
-    def switch(evidence: Any) -> Any:
+    def switch(*seen: Any) -> Any:
         with clean.begin() as connection:
             connection.execute(
                 sa.text(
@@ -292,7 +306,7 @@ def test_a_promotion_does_not_change_a_case_halfway(
                     "VALUES ('rules-v2', 'promotion', 'test', 'test')"
                 )
             )
-        return original.judge(evidence)
+        return original.judge(*seen)
 
     original = VERSIONS["rules-v1"]
     monkeypatch.setitem(VERSIONS, "rules-v1", replace(original, judge=switch))

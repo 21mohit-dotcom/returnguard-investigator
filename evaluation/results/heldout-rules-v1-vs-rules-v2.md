@@ -17,6 +17,7 @@ Written by `python -m evaluation.compare`. Do not edit. [What this means and doe
 
 | Gate | Result | Measured |
 | --- | --- | --- |
+| Enough test cases | pass | 120, at least 100 needed |
 | More right calls, beyond chance | pass | +31% (95% interval +22% to +39%) |
 | No more honest customers accused | pass | 3% before, 0% now |
 | No more fraud missed | pass | 18% of the value before, 0% now |

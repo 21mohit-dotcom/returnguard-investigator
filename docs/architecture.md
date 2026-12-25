@@ -38,6 +38,7 @@ flowchart LR
     limits -->|read before every call| policy
     tools --> cases
     door --> ledger
+    weigh <-->|language-model<br/>versions only| llm[llm.py<br/>OpenRouter or Ollama]
     weigh --> ledger
     watch --> judged[(judgements)]
     judged --> release[release.py<br/>gates]
@@ -55,7 +56,8 @@ flowchart LR
 3. The evidence is weighed. The result is a recommendation and a list of claims, each labelled
    *verified fact*, *assumption* or *insufficient evidence*.
 4. `verify_claims` checks the labels. A "fact" that cites nothing, cites evidence that does not
-   exist, or rests only on what a customer typed is downgraded to an assumption.
+   exist, quotes a number that its source does not have, or rests only on what a customer typed is
+   downgraded to an assumption.
 5. The Worker proposes an action or hands the case over. Then the investigation ends. It does not
    sit waiting: a human's or customer's answer moves the case on, and a reply queues a new round.
 6. Every minute `follow_up` looks for cases that have waited too long. A customer gets one
@@ -70,7 +72,8 @@ Worker skips the steps that have a checkpoint and continues with the next.
 A question to ReturnGuard or Fineract cannot share that transaction, so it is a step of its own
 between two transactions. The first checks the policy and says what to ask. The second checks the
 policy again and stores the answer. A crash in between means the question is asked again, which is
-safe because it only reads. Without an answer after four tries, the case goes to a human.
+safe because it only reads. Without an answer after four tries, the case goes to a human. A question to a
+[language model](language-model.md) works the same way.
 
 ## When two sources disagree
 
@@ -82,7 +85,7 @@ case over. It does not pick a winner. ([ADR 6](adr/006-read-only-gateway.md))
 
 A customer's note or reply is stored with trust `untrusted_text`. It cannot support a verified fact
 by itself, and it cannot trigger an action: actions come only from tool calls, which the policy
-checks without reading any text. The rules ignore it; a language model will read it, which is why
+checks without reading any text. The rules ignore it; a language model reads it, which is why
 these limits sit outside the assessment.
 
 ## Tables

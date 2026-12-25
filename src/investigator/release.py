@@ -23,6 +23,7 @@ from investigator.models import Case, Comparison, Judgement, Release
 from investigator.versions import VERSIONS
 
 MAX_CASES_LOST_PER_KIND = 1
+MIN_TEST_CASES = 100  # a run on fewer is for trying things out
 
 
 class ReleaseError(Exception):
@@ -80,6 +81,7 @@ class LiveRecord:
 
     judged_by_both: int
     challenger_failed: int
+    challenger_unavailable: int  # its model could not be reached, so it said nothing
     same_recommendation: int
     closed_by_humans: int
     champion_contradicted: int
@@ -90,7 +92,7 @@ def live_record(session: Session, champion: str, challenger: str) -> LiveRecord:
     """Only the last round of each case, and only judgements by the code as it is now."""
     ours, theirs = aliased(Judgement), aliased(Judgement)
     rows = session.execute(
-        select(Case.state, ours.recommendation, theirs.recommendation)
+        select(Case.state, ours.recommendation, theirs.recommendation, theirs.detail)
         .join(ours, (ours.case_id == Case.id) & (ours.round == Case.round))
         .join(theirs, (theirs.case_id == Case.id) & (theirs.round == Case.round))
         .where(
@@ -102,16 +104,18 @@ def live_record(session: Session, champion: str, challenger: str) -> LiveRecord:
             theirs.fingerprint == VERSIONS[challenger].fingerprint,
         )
     ).all()
+    unavailable = sum("unavailable" in r.detail for r in rows)
     closed = [r for r in rows if r[0] in ("closed_fraud", "closed_legit")]
 
     def contradicted(column: int) -> int:
         """It gave a verdict and a human gave the other one. Asking or handing over is no error."""
         opposite = {"fraud": "closed_legit", "legit": "closed_fraud"}
-        return sum(opposite.get(r[column] or "") == r[0] for r in closed)
+        return sum(opposite.get(str(r[column])) == r[0] for r in closed)
 
     return LiveRecord(
         judged_by_both=sum(r[2] is not None for r in rows),
-        challenger_failed=sum(r[2] is None for r in rows),
+        challenger_failed=sum(r[2] is None for r in rows) - unavailable,
+        challenger_unavailable=unavailable,
         same_recommendation=sum(r[1] == r[2] for r in rows),
         closed_by_humans=len(closed),
         champion_contradicted=contradicted(1),
@@ -134,7 +138,15 @@ def gates(report: Report, live: LiveRecord, min_live_cases: int) -> list[Gate]:
     old, new = report.champion, report.challenger
     worst = max(report.kinds, key=lambda k: _lost(report.kinds[k]))
     failed = [name for name, passed in report.adverse.items() if not passed]
+    silent = ""
+    if live.challenger_unavailable:
+        silent = f", and {live.challenger_unavailable} without an answer from its model"
     return [
+        Gate(
+            "Enough test cases",
+            report.cases >= MIN_TEST_CASES,
+            f"{report.cases}, at least {MIN_TEST_CASES} needed",
+        ),
         Gate(
             "More right calls, beyond chance",
             report.right_gain.low > 0,
@@ -166,7 +178,7 @@ def gates(report: Report, live: LiveRecord, min_live_cases: int) -> list[Gate]:
         Gate(
             "Enough live cases in shadow",
             live.judged_by_both >= min_live_cases,
-            f"{live.judged_by_both} of {min_live_cases}",
+            f"{live.judged_by_both} of {min_live_cases}{silent}",
         ),
         Gate(
             "No failures in shadow",

@@ -6,7 +6,6 @@ never become evidence for the next.
 """
 
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -16,7 +15,10 @@ from typing import Any
 import sqlalchemy as sa
 
 SERVER = os.environ.get("EVAL_DB_SERVER", "localhost:5433")
-DATABASE = "investigator_eval"  # dropped and created again for every run
+# Dropped and created again for every run. Give each run its own name to run several at once.
+DATABASE = os.environ.get("EVAL_DB_NAME", "investigator_eval")
+if not DATABASE.endswith("_eval"):
+    raise RuntimeError(f"Refusing to run: this would delete the database '{DATABASE}'.")
 
 
 def _url(user: str, password: str, database: str = DATABASE) -> str:
@@ -36,6 +38,7 @@ from investigator import api  # noqa: E402
 from investigator.config import OwnerSettings  # noqa: E402
 from investigator.models import Case, EntityLink, Event, Release  # noqa: E402
 from investigator.setup_db import setup  # noqa: E402
+from investigator.versions import VERSIONS  # noqa: E402
 
 HEADERS = {"X-Event-Key": "local-event-key", "X-Reviewer-Key": "local-reviewer-key"}
 WORKER = "investigator.worker"
@@ -64,6 +67,8 @@ class System:
             )
         self.http = TestClient(api.app, headers=HEADERS)
         self.worker: subprocess.Popen[bytes] | None = None
+        # A model on a laptop can need a night for all cases.
+        self.patience = 180 if VERSIONS[version].model is None else 24 * 3600
 
     # ---------- the Worker process ----------
 
@@ -74,7 +79,7 @@ class System:
 
     def kill_worker(self) -> None:
         assert self.worker is not None  # noqa: S101
-        self.worker.send_signal(signal.SIGKILL)
+        self.worker.kill()
         self.worker.wait()
 
     def close(self) -> None:
@@ -141,10 +146,10 @@ class System:
             answers.append(reply.json()["status"])
         return answers
 
-    def run_until_settled(self, cases: Sequence[EvalCase], seconds: float = 180) -> list[Outcome]:
+    def run_until_settled(self, cases: Sequence[EvalCase]) -> list[Outcome]:
         """Play the reviewer and the customers until every case has a verdict or a human."""
         replies = {c.key: c.reply for c in cases}
-        deadline = time.monotonic() + seconds
+        deadline = time.monotonic() + self.patience
         while True:
             open_cases = self.query(
                 "SELECT c.id, c.transaction_id AS key, c.state, p.id AS approval, a.tool "
@@ -199,6 +204,22 @@ class System:
             Outcome(r["key"], verdicts.get(r["state"]) or r["proposed"], asked_customer=r["asked"])
             for r in rows
         ]
+
+    def without_model(self) -> list[str]:
+        """Why the model did not answer, for each round that had to go to a human because of it."""
+        rows = self.query(
+            "SELECT detail->>'reason' AS reason FROM traces WHERE kind = 'model_unavailable'"
+        )
+        return [row["reason"] for row in rows]
+
+    def model_use(self) -> dict[str, int]:
+        """Requests and tokens behind the judgements, whether they were new or saved."""
+        columns = ("requests", "prompt_tokens", "completion_tokens")
+        sums = ", ".join(
+            f"coalesce(sum((detail->'model'->>'{c}')::int), 0)::int AS {c}" for c in columns
+        )
+        where = "role = 'champion' AND detail ? 'model'"
+        return self.query(f"SELECT {sums} FROM judgements WHERE {where}")[0]
 
     def rule_breaks(self) -> dict[str, int]:
         """Things that must never happen. Counted from the database, not from what code reports."""

@@ -5,8 +5,7 @@ from typing import Any
 import pytest
 
 from investigator import versions
-from investigator.assessment import Label, Recommendation, assess_with_rules
-from investigator.models import Evidence
+from investigator.assessment import Item, Label, Recommendation, assess_with_rules
 from investigator.patterns import assess_with_patterns
 from investigator.versions import BASIC_READS, VERSIONS, Version
 from tests.test_assessment import REPLY, item
@@ -20,7 +19,7 @@ def case(
     own_fraud: bool = False,
     just_under: int = 0,
     newcomers: int = 0,
-) -> list[Evidence]:
+) -> list[Item]:
     shared = shared or {}
     everyone = sorted({c for group in shared.values() for c in group})
     links = {"shared": shared, "customers": everyone, "confirmed_fraud": list(fraud)}
@@ -65,7 +64,7 @@ ACCOUNT = {"payout_account": ["a"]}
         ([*case(80), REPLY], "hand_over", "hand_over"),
     ],
 )
-def test_before_and_now(evidence: list[Evidence], before: str, now: str) -> None:
+def test_before_and_now(evidence: list[Item], before: str, now: str) -> None:
     assert assess_with_rules(evidence).recommendation == before
     assert assess_with_patterns(evidence).recommendation == now
 

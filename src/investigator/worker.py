@@ -20,8 +20,8 @@ from dbos import DBOS, DBOSClient, DBOSConfig, SQLAlchemyDatasource
 from sqlalchemy import insert, or_, select
 from sqlalchemy.orm import Session
 
-from investigator import sources
-from investigator.assessment import Assessment, Recommendation, verify_claims
+from investigator import llm, sources
+from investigator.assessment import Assessment, Item, Recommendation, verify_claims
 from investigator.case_file import (
     FOLLOW_UP,
     Who,
@@ -32,7 +32,8 @@ from investigator.case_file import (
     record,
 )
 from investigator.config import worker_settings
-from investigator.executor import Answer, ToolOutcome, call_tool, content_hash, look
+from investigator.executor import Answer, ToolOutcome, call_tool, look
+from investigator.llm import ModelAnswer, ModelRequest, ModelUnavailableError
 from investigator.models import Case, Claim, Evidence, Judgement
 from investigator.policy import Autonomy, Effect
 from investigator.queueing import APP_NAME, QUEUE, WORKFLOW, WORKFLOW_VERSION
@@ -117,26 +118,36 @@ def ask_gateway(lookup: Lookup) -> Answer:
     raise SourceUnavailableError(f"No answer from {lookup.path} after {GATEWAY_TRIES} tries.")
 
 
-def _evidence(case: Case) -> list[Evidence]:
-    return list(
-        _session().scalars(
-            select(Evidence)
-            .where(
-                Evidence.case_id == case.id,
-                or_(Evidence.round == case.round, Evidence.source_tool == "customer_reply"),
-            )
-            .order_by(Evidence.id)
+@DBOS.step()
+def ask_model(request: ModelRequest) -> ModelAnswer:
+    """Its own step, so that a crash after the answer does not pay for the same answer twice."""
+    return llm.ask(request, settings)
+
+
+def _evidence(case: Case) -> list[Item]:
+    rows = _session().scalars(
+        select(Evidence)
+        .where(
+            Evidence.case_id == case.id,
+            or_(Evidence.round == case.round, Evidence.source_tool == "customer_reply"),
         )
+        .order_by(Evidence.id)
     )
+    return [Item(e.id, e.source_tool, e.trust, e.summary, e.payload) for e in rows]
 
 
 def _save_judgement(
-    case: Case, role: str, version: Version, recommendation: str | None, detail: dict[str, Any]
+    case_id: int,
+    round_: int,
+    role: str,
+    version: Version,
+    recommendation: str | None,
+    detail: dict[str, Any],
 ) -> None:
     _session().execute(
         insert(Judgement).values(
-            case_id=case.id,
-            round=case.round,
+            case_id=case_id,
+            round=round_,
             role=role,
             version=version.name,
             fingerprint=version.fingerprint,
@@ -146,13 +157,32 @@ def _save_judgement(
     )
 
 
+def _model_use(version: Version, answers: list[ModelAnswer]) -> dict[str, Any]:
+    if version.model is None or not answers:
+        return {}
+    use = {
+        "name": version.model.name,
+        "requests": len(answers),
+        "prompt_tokens": sum(a.prompt_tokens for a in answers),
+        "completion_tokens": sum(a.completion_tokens for a in answers),
+        "seconds": round(sum(a.seconds for a in answers), 2),
+        "from_saved_answers": all(a.saved for a in answers),
+    }
+    return {"model": use}
+
+
 @db.transaction
-def assess(case_id: int, version_name: str) -> Assessment:
+def assess(
+    case_id: int, version_name: str, answers: list[ModelAnswer]
+) -> Assessment | ModelRequest:
+    """The champion's judgement. Saves nothing until it is complete."""
     session = _session()
     version = VERSIONS[version_name]
     case = lock_case(session, case_id)
     evidence = _evidence(case)
-    result = version.judge(evidence)
+    result = version.judge(evidence, [a.text for a in answers])
+    if isinstance(result, ModelRequest):
+        return result
     verified = verify_claims(result.claims, evidence)
     for claim in verified.claims:
         session.execute(
@@ -169,54 +199,41 @@ def assess(case_id: int, version_name: str) -> Assessment:
         "rationale": result.rationale,
         "claims": [{"label": c.label, "text": c.text} for c in verified.claims],
         "downgraded": verified.downgraded,
+        **_model_use(version, answers),
     }
     record(session, case, _me(version_name), "assessment", detail)
-    _save_judgement(
-        case, "champion", version, result.recommendation, {"rationale": result.rationale}
-    )
+    summary = {"rationale": result.rationale, **_model_use(version, answers)}
+    _save_judgement(case_id, case.round, "champion", version, result.recommendation, summary)
     return result
 
 
 @db.transaction
-def shadow(case_id: int, version_name: str) -> None:
-    """Let the challenger judge the same case. Nothing it says reaches the case or the reviewer."""
+def look_for_challenger(case_id: int, version_name: str) -> list[Item]:
+    """What the challenger will judge: the champion's evidence, and whatever else it reads.
+
+    The extra evidence is never stored on the case. Its numbers are below zero, so they cannot be
+    mistaken for stored evidence.
+    """
     session = _session()
-    version = VERSIONS[version_name]
     case = lock_case(session, case_id)
-    evidence = _evidence(case)
-    have = {e.source_tool for e in evidence}
-    extra: list[Evidence] = []
-    for name in version.reads:
+    items = _evidence(case)
+    have = {item.source_tool for item in items}
+    number = 0
+    for name in VERSIONS[version_name].reads:
         if name in have:
             continue
         for found in look(session, case, name):
-            # Never stored as evidence. A number below zero cannot be mistaken for a stored one.
-            extra.append(
-                Evidence(
-                    id=-1 - len(extra),
-                    source_tool=name,
-                    source_ref=found.source_ref,
-                    trust=found.trust,
-                    summary=found.summary,
-                    payload=found.payload,
-                    content_hash=content_hash(found.payload),
-                )
-            )
-    result = version.judge([*evidence, *extra])
-    detail = {
-        "rationale": result.rationale,
-        "extra_evidence": [
-            {"id": e.id, "tool": e.source_tool, "summary": e.summary} for e in extra
-        ],
-        "downgraded": verify_claims(result.claims, [*evidence, *extra]).downgraded,
-    }
-    _save_judgement(case, "challenger", version, result.recommendation, detail)
+            number -= 1
+            items.append(Item(number, name, found.trust, found.summary, found.payload))
+    return items
 
 
 @db.transaction
-def shadow_failed(case_id: int, version_name: str, error: str) -> None:
-    case = lock_case(_session(), case_id)
-    _save_judgement(case, "challenger", VERSIONS[version_name], None, {"error": error})
+def save_challenger(
+    case_id: int, round_: int, version_name: str, recommendation: str | None, detail: dict[str, Any]
+) -> None:
+    version = VERSIONS[version_name]
+    _save_judgement(case_id, round_, "challenger", version, recommendation, detail)
 
 
 @db.transaction
@@ -247,45 +264,97 @@ def investigate(case_id: int, round_: int) -> str:
     if plan.problem:
         hand_over(case_id, version, plan.problem, "stopped")
         return "stopped"
+    shadow = Shadow(case_id, round_, plan.challenger)
     try:
-        for name in plan.reads:
-            read = use_tool(case_id, version, name, {})
-            if read.lookup is not None:
-                read = use_tool(case_id, version, name, {}, ask_gateway(read.lookup))
-            if read.effect is Effect.DENY:
-                hand_over(case_id, version, read.reason, "stopped")
-                return "stopped"
-        result = assess(case_id, version)
-        if plan.challenger in VERSIONS:
-            _run_shadow(case_id, plan.challenger)
-        tool, args = _next_action(case_id, result)
-        if tool is None:
-            hand_over(case_id, version, result.rationale, "handed_over")
-            return "handed_over"
-        outcome = use_tool(case_id, version, tool, args)
-        if outcome.effect is Effect.DENY:
-            hand_over(case_id, version, f"{result.rationale} ({outcome.reason})", "stopped")
-            return "stopped"
-        return str(outcome.effect)
+        outcome = _work(case_id, plan, shadow)
+    except ModelUnavailableError as error:
+        hand_over(case_id, version, str(error), "model_unavailable")
+        outcome = "failed"
     except SourceUnavailableError as error:
         # Deciding without the record would look the same as deciding with it, so do not decide.
         hand_over(case_id, version, str(error), "failure")
-        return "failed"
+        outcome = "failed"
     except Exception as error:
         # Never leave a case half done: a failure becomes work for a human, with the reason.
         log.exception("Investigation of case %s failed", case_id)
         reason = f"The Worker failed: {type(error).__name__}: {error}"
         hand_over(case_id, version, reason, "failure")
-        return "failed"
+        outcome = "failed"
+    # Last, because a model may take minutes, and the case should not wait for an opinion that
+    # changes nothing.
+    shadow.judge()
+    return outcome
 
 
-def _run_shadow(case_id: int, challenger: str) -> None:
-    try:
-        shadow(case_id, challenger)
-    except Exception as error:
-        # A broken challenger is a result for the comparison, and no concern of this case.
-        log.warning("%s failed in shadow on case %s: %s", challenger, case_id, error)
-        shadow_failed(case_id, challenger, f"{type(error).__name__}: {error}")
+def _work(case_id: int, plan: Plan, shadow: "Shadow") -> str:
+    version = plan.version
+    for name in plan.reads:
+        read = use_tool(case_id, version, name, {})
+        if read.lookup is not None:
+            read = use_tool(case_id, version, name, {}, ask_gateway(read.lookup))
+        if read.effect is Effect.DENY:
+            hand_over(case_id, version, read.reason, "stopped")
+            return "stopped"
+    shadow.look()
+    answers: list[ModelAnswer] = []
+    while isinstance(result := assess(case_id, version, answers), ModelRequest):
+        answers.append(ask_model(result))
+    tool, args = _next_action(case_id, result)
+    if tool is None:
+        hand_over(case_id, version, result.rationale, "handed_over")
+        return "handed_over"
+    outcome = use_tool(case_id, version, tool, args)
+    if outcome.effect is Effect.DENY:
+        hand_over(case_id, version, f"{result.rationale} ({outcome.reason})", "stopped")
+        return "stopped"
+    return str(outcome.effect)
+
+
+class Shadow:
+    """The challenger judges the same evidence. Nothing it says reaches the case or the reviewer,
+    and if it fails, that is a result for the comparison and no concern of the case."""
+
+    def __init__(self, case_id: int, round_: int, name: str | None) -> None:
+        self.case_id, self.round = case_id, round_
+        self.name = name if name in VERSIONS else None
+        self.items: list[Item] | None = None
+
+    def look(self) -> None:
+        """While the case is still open for reading, so before the champion acts."""
+        if self.name is None:
+            return
+        try:
+            self.items = look_for_challenger(self.case_id, self.name)
+        except Exception as error:
+            self._save(None, {"error": f"{type(error).__name__}: {error}"})
+
+    def judge(self) -> None:
+        if self.name is None or self.items is None:
+            return
+        version = VERSIONS[self.name]
+        answers: list[ModelAnswer] = []
+        try:
+            while isinstance(
+                result := version.judge(self.items, [a.text for a in answers]), ModelRequest
+            ):
+                answers.append(ask_model(result))
+        except ModelUnavailableError as error:
+            self._save(None, {"unavailable": str(error)})
+            return
+        except Exception as error:
+            self._save(None, {"error": f"{type(error).__name__}: {error}"})
+            return
+        detail = {
+            "rationale": result.rationale,
+            "extra_evidence": [{"id": i.id, "summary": i.summary} for i in self.items if i.id < 0],
+            "downgraded": verify_claims(result.claims, self.items).downgraded,
+            **_model_use(version, answers),
+        }
+        self._save(result.recommendation, detail)
+
+    def _save(self, recommendation: str | None, detail: dict[str, Any]) -> None:
+        assert self.name is not None  # noqa: S101 (both callers have checked)
+        save_challenger(self.case_id, self.round, self.name, recommendation, detail)
 
 
 def _next_action(case_id: int, result: Assessment) -> tuple[str | None, dict[str, Any]]:
