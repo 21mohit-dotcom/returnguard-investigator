@@ -19,7 +19,8 @@ flowchart LR
         flow[worker.py<br/>investigate, follow_up] --> door[executor.py]
         door --> policy{policy.py}
         policy -->|allowed| tools[tools.py]
-        flow --> weigh[assessment.py<br/>weigh and verify]
+        flow --> weigh[champion judges<br/>assessment.py]
+        flow --> watch[challenger judges<br/>in shadow]
     end
 
     subgraph Postgres
@@ -38,6 +39,10 @@ flowchart LR
     tools --> cases
     door --> ledger
     weigh --> ledger
+    watch --> judged[(judgements)]
+    judged --> release[release.py<br/>gates]
+    human -->|promote, go back| release
+    release --> chosen[(releases)] -->|which version| flow
 ```
 
 ## One investigation
@@ -91,4 +96,6 @@ these limits sit outside the assessment.
 | `approvals` | human answers | read; ask, but not answer |
 | `entity_links` | who shares a device, address or payout account | read |
 | `worker_settings` | kill switch and autonomy level, with history | read |
+| `releases`, `comparisons` | which version is in force, and the measurements behind it | read |
+| `judgements` | what the champion and the challenger made of each case | read, add |
 | `traces` | everything that happened | read; add as itself |

@@ -8,6 +8,6 @@ and needs people. Mixing the two would tie a fast service to a slow one. A share
 that a new source needs an adapter, not a new Worker.
 
 **Watch out.** ReturnGuard's `POST /review-cases/{id}/decision` rejects or approves a refund, and any
-logged-in analyst may call it. So the Worker must never hold a ReturnGuard analyst login. When we
-connect them, it gets a service API key, which that endpoint does not accept, and calls scoring with
-`dry_run=true`, because a normal scoring call can put a return on hold.
+logged-in analyst may call it. So the Worker must never hold a
+ReturnGuard analyst login. How it reads ReturnGuard without one is in
+[ADR 6](006-read-only-gateway.md).

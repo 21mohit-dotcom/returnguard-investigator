@@ -7,22 +7,22 @@ every decision that affects a customer.
 It takes over where [ReturnGuard](https://github.com/21mohit-dotcom/Return_risk_Analyser) stops:
 ReturnGuard gives a transaction a risk score, and this Worker finds out what is behind the score.
 
-> **Status: foundation, evaluation, and evidence from two real systems.** The case workflow,
-> permission checks, approvals, follow-up and crash recovery work and are tested. The Worker reads
-> records from ReturnGuard and Apache Fineract, and cannot write to either. The judgement itself is still a set of
-> simple rules, and the evaluation shows that they are not good enough yet. They are the baseline
-> for a language-model version. See [what comes next](#what-comes-next).
+> **Status: a working Worker with rule-based judgement.** The case workflow, permission checks,
+> approvals, follow-up and crash recovery work and are tested. The Worker reads records from
+> ReturnGuard and Apache Fineract, and cannot write to either. New versions run in shadow, are
+> measured against the current one, and need a human to be promoted. A language model comes next.
+> See [what comes next](#what-comes-next).
 
 ## What the Worker can never do
 
 It cannot block a customer, authorise or refund money, change a risk rule, raise its own autonomy,
-or close a case with a verdict. Four layers stop it:
+promote its own new version, or close a case with a verdict. Four layers stop it:
 
 | Layer | What it does | Where |
 |---|---|---|
-| No such tool | The Worker has nine tools. None can do these things, and registering one with a reserved name raises an error. | `tools.py` |
+| No such tool | The Worker has ten tools. None can do these things, and registering one with a reserved name raises an error. | `tools.py` |
 | Policy check | Runs before every tool call. Anything not explicitly allowed is denied and written to the trace. | `policy.py` |
-| Database rights | The Worker's database user has no right to write a decision, change the limits, or edit history. | `migrations/versions/0002_guardrails.py` |
+| Database rights | The Worker's database user has no right to write a decision, change the limits, choose its version, or edit history. | `migrations/versions/0002_guardrails.py` |
 | Separate processes | Reviewer keys and human actions exist only in the API process. The logins to ReturnGuard and Fineract exist only in the read-only gateway. | `config.py`, `review.py`, `gateway.py` |
 
 `tests/test_guardrails.py` attacks the last two directly, using the Worker's own database login.
@@ -48,6 +48,16 @@ To see recovery, stop the Worker while cases are open and start it again:
 docker compose kill worker
 docker compose start worker
 ```
+
+## See a new version earn its place
+
+```bash
+uv run python scripts/demo_versions.py
+```
+
+`rules-v2` starts in shadow, is refused, watches 21 live cases, passes the gates, is promoted by a
+human, handles a case, and is taken back with one call.
+[Example output](docs/traces/versions.md) · [How it works](docs/versions.md)
 
 ## Run it with ReturnGuard and Fineract
 
@@ -90,6 +100,9 @@ makes things go wrong. It takes about two minutes.
 | Honest customers accused | 0% | 24% | 5% |
 | Fraud value missed | 0% | 61% | 32% |
 | Human minutes per case (assumed) | 20.0 | 3.0 | 6.6 |
+
+These are the numbers of `rules-v1`, the baseline. On 120 held-out cases `rules-v2` makes 87% right
+calls against 56%. [Read what that proves and what it does not](docs/versions.md#the-first-challenger).
 
 The simple rules accuse far fewer honest customers than the score alone and miss about half as much
 fraud, but they miss too much to be trusted. They passed all four adverse scenarios: manipulative
@@ -142,6 +155,8 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 | `sources.py` | what the Worker may learn from other systems |
 | `gateway.py` | the read-only gateway to ReturnGuard and Fineract |
 | `feed.py` | brings in returns that ReturnGuard has put on hold |
+| `versions.py`, `patterns.py` | every version of the Worker, and the judgement of the second one |
+| `release.py` | shadow record, gates, promotion and going back |
 | `intake.py` | events and customer replies |
 | `review.py` | what humans do |
 | `api.py` | HTTP endpoints |
@@ -159,12 +174,11 @@ More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) �
 - Cases cleared at level 3 are not yet sampled for a quality check, so keep the default level 2.
 - ReturnGuard's amounts are in Brazilian reais. They are converted at a fixed demo rate of ₹16.
 - The evaluation runs without ReturnGuard and Fineract, so it does not show yet what they add.
-- The rules use the records to find conflicts and confirmed fraud. They do not yet judge patterns in
-  them, such as several transfers to new payees on one day. A reviewer sees those in the evidence.
+- The rules use records from ReturnGuard and Fineract to find conflicts and confirmed fraud. They do
+  not yet judge patterns in them. A reviewer sees those in the evidence.
 - Recovery assumes one Worker process. Several would each need their own executor id.
 
 ## What comes next
 
-1. A language-model investigator that has to beat the rules.
-2. Comparing whole Worker versions, champion against challenger, with a human approving promotion.
-3. Search over past cases, and quality checks that let the Worker earn level 3.
+1. A language-model investigator that has to beat the rules, using the same shadow and gates.
+2. Search over past cases, and quality checks that let the Worker earn level 3.

@@ -27,7 +27,8 @@ For `unlucky` and `lone_fraudster` the records cannot give the answer, so the on
 leave the case to a human. A lucky guess counts as wrong.
 
 **Two sets.** `dev` is for building and tuning. `heldout` is for the final comparison of two Worker
-versions. It has not been run yet.
+versions. It was run once, to decide on `rules-v2` ([results](versions.md#the-first-challenger)), so it
+is used up. The next comparison needs a new set.
 
 **Keeping the answers away.** The Worker's code does not import the evaluation, its Docker image does
 not contain it, and a test checks that the cases do not reveal the kind. The files are frozen: a test

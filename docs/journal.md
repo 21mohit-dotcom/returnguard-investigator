@@ -2,6 +2,43 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 26 December 2026: versions of the whole Worker
+
+**Goal.** Take ReturnGuard's champion and challenger from one model to the whole Worker, with a human
+deciding and a way back.
+
+**What changed from ReturnGuard's approach**
+
+| ReturnGuard | Here | Why |
+|---|---|---|
+| Compares models | Compares tools, judgement and patience together | A better judgement can depend on a tool that the old version never called. `rules-v2` does. |
+| A person reads the comparison | Gates that nobody can override, and then a person | A good average hides who pays for it. ([ADR 7](adr/007-versions-and-gates.md)) |
+
+**What broke**
+
+- *A restarted Worker could not read its own checkpoint.* The plan of a round was a class in
+  `worker.py`. That file is started directly, so Python saved the class under the name `__main__`, and
+  a Worker started in another way did not find it. Four crash tests failed. The class moved to
+  `versions.py`. Without the tests this would have shown up in the first crash after a deployment.
+- *The first fingerprint was too wide.* It covered the whole tools file, so adding a tool for one
+  version would have stopped every other version. It now covers the tools that a version really reads.
+
+**What the comparison showed**
+
+- `rules-v2` makes 87% right calls on the held-out cases, against 56%, and passes every gate.
+- That is less impressive than it looks. Whoever wrote the rules knew the kinds of fraud in the
+  made-up cases. The result says that the process works, not that the rules would catch real fraud.
+- It still sends 9 of 12 families to a human or asks them questions, partly because a shared device
+  counts as a strong link. The rules were not changed after seeing this: the set was meant to be looked at once.
+
+**Checked by**
+
+- Every gate, one at a time, with everything else passing.
+- A challenger that crashes, a kill switch during shadow, a promotion in the middle of a case, a second
+  click on "go back", code that was edited after its promotion.
+- SQL attacks with the Worker's own login: it cannot promote itself or edit its judgements.
+- The champion gives exactly the same results with and without a challenger in shadow.
+
 ## 26 December 2026: evidence from ReturnGuard and Fineract
 
 **Goal.** Let the Worker check a report against the system it came from, without giving it any power
