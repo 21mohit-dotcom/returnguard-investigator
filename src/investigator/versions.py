@@ -24,7 +24,7 @@ from investigator.policy import Tier
 
 # Free on OpenRouter in December 2026. Free models come and go: when this one goes, its saved
 # answers still show what it did, and a new version names a new model.
-GEMMA = Model("openrouter", "google/gemma-4-31b-it:free")
+NEMOTRON = Model("openrouter", "nvidia/nemotron-3.5-super-vl:free")
 # Small enough for a laptop without a graphics card. Private and unlimited, but slow.
 QWEN = Model("ollama", "qwen3.5:4b")
 
@@ -104,7 +104,7 @@ VERSIONS: dict[str, Version] = {
                 judge=judge_with(model),
                 model=model,
             )
-            for name, model in (("gemma-v1", GEMMA), ("qwen-v1", QWEN))
+            for name, model in (("nemotron-v1", NEMOTRON), ("qwen-v1", QWEN))
         ),
     )
 }

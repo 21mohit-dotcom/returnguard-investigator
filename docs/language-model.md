@@ -1,12 +1,12 @@
 # The language-model versions
 
-> **Not measured yet.** No real model has judged a case so far. Everything around the model is built
-> and tested with a stand-in server, which follows a few fixed rules. Its answers say nothing about how
-> well a real model judges, so no score is shown here.
+> **The first real run is under way.** `nemotron-v1` is judging the 120 dev cases, 50 free requests a
+> day. There is no score until all of them are done. Its answers so far are in
+> [`evaluation/answers`](../evaluation/answers). `qwen-v1` has not judged a case yet.
 
 | Version | Model | Where it runs | Good for |
 |---|---|---|---|
-| `gemma-v1` | `google/gemma-4-31b-it:free` | OpenRouter, free tier | the larger model; 50 requests a day |
+| `nemotron-v1` | `nvidia/nemotron-3.5-super-vl:free` | OpenRouter, free tier | the larger model; 50 requests a day |
 | `qwen-v1` | `qwen3.5:4b` | Ollama, on your own computer | no limits, nothing leaves the computer; slow |
 
 Both read the same evidence as `rules-v2`. The model replaces only the judgement: what the evidence
@@ -43,6 +43,7 @@ that may lead to:
 | cites evidence that does not exist | drops the citation; a fact becomes an assumption |
 | quotes a number that its source does not have | turns the fact into an assumption |
 | puts a made-up number in the reason | says so in the text the reviewer reads |
+| hints at the suspicion in a question to the customer | uses a neutral standard question |
 | says fraud without citing a record | hands the case to a human |
 | wants to ask the customer a second time | hands the case to a human |
 | does what a customer's note tells it | gets a proposal at most, which a human decides |
@@ -66,8 +67,8 @@ human without a judgement. In shadow it counts as missing, not as a failure.
   asking until it is over.
 - An evaluation that runs out stops without a result. Run the same command the next day and it goes on.
 
-In the rehearsal, 25 cases needed 38 requests. All 120 cases with the adverse scenarios may need around
-250, so about five days on the free tier.
+The first ten cases needed 11 requests. All 120 with the adverse scenarios may need around 160, so three
+to four days on the free tier.
 
 ## Run it
 
@@ -76,8 +77,8 @@ what they are sent, or train on it. That is acceptable here only because all the
 
 ```bash
 export OPENROUTER_API_KEY=...            # PowerShell: $env:OPENROUTER_API_KEY = "..."
-uv run python -m evaluation.compare rules-v2 gemma-v1 --cases 10    # a try-out, saves no report
-uv run python -m evaluation.compare rules-v2 gemma-v1               # all dev cases
+uv run python -m evaluation.compare rules-v2 nemotron-v1 --cases 10    # a try-out, saves no report
+uv run python -m evaluation.compare rules-v2 nemotron-v1               # all dev cases
 ```
 
 **Ollama.** Install it from ollama.com. The model is a download of about 3.4 GB.
@@ -118,4 +119,6 @@ earn its place again.
 - The check on numbers finds a wrong number, not a wrong word. "No fraud was confirmed" next to a
   record that says the opposite is not caught.
 - The reviewer sees the model's reasons before deciding, and good writing convinces.
+- The prompt explains what a pattern means, such as many transfers just under a limit. Like the rules, it
+  was written by someone who knows what kinds of fraud the made-up cases contain.
 - Free models disappear. The saved answers keep an old result repeatable, but not the version usable.

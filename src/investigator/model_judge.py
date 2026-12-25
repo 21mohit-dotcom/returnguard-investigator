@@ -30,6 +30,11 @@ from investigator.llm import Model, ModelRequest
 
 PROMPT = Path(__file__).parent / "prompts" / "assess_v1.md"
 MAX_CUSTOMER_TEXT = 1000
+# A question goes to the customer. These words would accuse an honest one and warn a dishonest one.
+GIVES_AWAY = re.compile(
+    r"fraud|suspic|risk|score|other[- ]customer|investigat|confirmed|limit|just under", re.I
+)
+NEUTRAL_QUESTION = "Please tell us what this transaction was for and what happened."
 NO_SUCH_EVIDENCE = 0  # real evidence is numbered from 1
 
 
@@ -188,6 +193,9 @@ def _conclude(
             return result(
                 Recommendation.HAND_OVER, " The model wanted to ask, but had no question."
             )
+        if GIVES_AWAY.search(answer.question or ""):
+            note = " The model's own question gave too much away, so the standard one is used."
+            return result(Recommendation.ASK_CUSTOMER, note, NEUTRAL_QUESTION)
         return result(Recommendation.ASK_CUSTOMER, question=answer.question)
     if answer.recommendation is Recommendation.FRAUD:
         trusted = {e.id for e in names.values() if e.trust == "trusted_data"}

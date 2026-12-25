@@ -18,7 +18,7 @@ from evaluation.run import OutOfAnswersError, Run, run_version
 from evaluation.stand_in import StandIn
 
 LABEL = "STAND-IN ANSWERS: no real model was asked, and this says nothing about how good one is."
-VERSION = "gemma-v1"
+VERSION = "nemotron-v1"
 
 
 def main() -> None:

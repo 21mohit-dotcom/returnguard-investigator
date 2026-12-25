@@ -23,7 +23,7 @@ from investigator.assessment import (
 )
 from investigator.config import WorkerSettings
 from investigator.llm import Model, ModelAnswer, ModelRequest, ModelUnavailableError, ask
-from investigator.model_judge import InvalidAnswerError, judge_with
+from investigator.model_judge import NEUTRAL_QUESTION, InvalidAnswerError, judge_with
 from investigator.versions import VERSIONS
 from tests.conftest import Api, kinds, wait_until
 
@@ -152,6 +152,25 @@ def test_answers_that_go_to_a_human_instead(evidence: list[Item], answer: str, w
     assert why in result.rationale
 
 
+@pytest.mark.parametrize(
+    ("question", "asked"),
+    [
+        ("Who else uses this account?", "Who else uses this account?"),
+        # What a real model wrote on its first day.
+        ("Why did you make nine transfers just under ₹5000 within 24 hours?", NEUTRAL_QUESTION),
+        (
+            "Can you explain why you share a device with other customers who have been confirmed "
+            "for fraud?",
+            NEUTRAL_QUESTION,
+        ),
+    ],
+)
+def test_a_question_does_not_give_the_suspicion_away(question: str, asked: str) -> None:
+    result = conclude(items(), said(recommendation="ask_customer", question=question))
+    assert result.recommendation is Recommendation.ASK_CUSTOMER
+    assert result.question == asked
+
+
 def test_a_made_up_number_in_the_rationale_is_pointed_out() -> None:
     result = conclude(items(), said(rationale="They returned 47 items worth ₹900."))
     assert result.rationale.endswith("(Not in the evidence: 47.)")
@@ -262,7 +281,7 @@ def with_model(
         connection.execute(
             sa.text(
                 "INSERT INTO releases (champion, kind, changed_by, reason) "
-                "VALUES ('gemma-v1', 'start', 'test', 'test')"
+                "VALUES ('nemotron-v1', 'start', 'test', 'test')"
             )
         )
     return api
@@ -274,7 +293,7 @@ def test_a_case_from_start_to_proposal(with_model: Api) -> None:
     assert action["args"]["outcome"] == "legit"
     (assessment,) = [t for t in file["trace"] if t["kind"] == "assessment"]
     use = assessment["detail"]["model"]
-    assert use["name"] == VERSIONS["gemma-v1"].model.name  # type: ignore[union-attr]
+    assert use["name"] == VERSIONS["nemotron-v1"].model.name  # type: ignore[union-attr]
     assert use["prompt_tokens"] > 0
 
 
@@ -305,7 +324,7 @@ def test_a_slow_model_in_shadow_does_not_hold_up_the_case(
         return ModelAnswer(said(recommendation="legit"), 1, 1, 0.1)
 
     monkeypatch.setattr(llm, "ask", slow)
-    body = {"version": "gemma-v1", "reason": "Try it."}
+    body = {"version": "nemotron-v1", "reason": "Try it."}
     assert api.post("/versions/challenger", **body).status_code == 201
     case_id = api.send(risk_score=50)
     api.wait_for(case_id, "awaiting_approval")
@@ -324,7 +343,7 @@ def test_a_challenger_without_a_model_is_missing_not_failed(
     api: Api, worker: Any, stand_in: StandIn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(worker, "settings", settings(stand_in, openrouter_api_key=""))
-    api.post("/versions/challenger", version="gemma-v1", reason="Try it.")
+    api.post("/versions/challenger", version="nemotron-v1", reason="Try it.")
     api.wait_for(api.send(risk_score=50), "awaiting_approval")
 
     def live() -> dict[str, int]:

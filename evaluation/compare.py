@@ -39,7 +39,10 @@ def compare(split: str, champion: str, challenger: str, first: int | None = None
     for name, run in ((champion, old_run), (challenger, new_run)):
         if run.model_use["requests"]:
             print(f"{name} needed: " + ", ".join(f"{v} {k}" for k, v in run.model_use.items()))
-    adverse = [] if first else run_adverse(challenger, cases, new_run.outcomes)
+    adverse = {"none were run in this try-out": False}
+    if not first:
+        results = run_adverse(challenger, cases, new_run.outcomes)
+        adverse = {a["name"]: a["passed"] for a in results}
     return Report(
         case_set=split,
         cases=len(cases),
@@ -55,7 +58,7 @@ def compare(split: str, champion: str, challenger: str, first: int | None = None
             for kind, row in old_kinds.items()
         },
         rules_broken=sum(new_run.rule_breaks.values()),
-        adverse={a["name"]: a["passed"] for a in adverse},
+        adverse=adverse,
     )
 
 

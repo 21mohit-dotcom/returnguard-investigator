@@ -11,7 +11,7 @@ ReturnGuard gives a transaction a risk score, and this Worker finds out what is 
 > approvals, follow-up and crash recovery work and are tested. The Worker reads records from
 > ReturnGuard and Apache Fineract, and cannot write to either. New versions run in shadow, are
 > measured against the current one, and need a human to be promoted. The
-> language-model versions are built but not measured yet: so far only a stand-in has answered.
+> first language-model version is being measured, within the limits of a free plan.
 > See [what comes next](#what-comes-next).
 
 ## What the Worker can never do
@@ -194,5 +194,5 @@ More: [architecture](docs/architecture.md) Â· [evaluation](docs/evaluation.md) Â
 
 ## What comes next
 
-1. The first real run of the language-model versions. They have to beat the rules, through the same gates.
+1. Finish measuring the language-model versions. They have to beat the rules, through the same gates.
 2. Search over past cases, and quality checks that let the Worker earn level 3.

@@ -2,6 +2,31 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 26 December 2026: the first real answers
+
+**Goal.** See what a real model does, with ten dev cases first.
+
+**What changed from the plan**
+
+| Plan | Now | Why |
+|---|---|---|
+| Gemma 4 31B | Nemotron 3.5 Super | Gemma's free pool was overloaded and refused every request. The run stopped cleanly and no free request was lost. The new model was chosen for being available, not for its results. |
+
+**What the model got wrong**, in the order it was found:
+
+- *It told a customer what we suspect.* "Can you explain why you share a device with other customers who
+  have been confirmed for fraud?" The prompt forbade exactly that. A prompt is a request, not a control,
+  so code now replaces any question that gives the suspicion away.
+- *It called nine transfers of just under ₹5,000 in one day legitimate.* Nothing in the evidence said
+  that ₹5,000 is a limit. It quoted the pattern correctly and did not know what it meant. The prompt now
+  explains what each record can mean.
+- *It believed a good story.* An unexplained high score plus "for our father's medicine" became
+  legitimate. The prompt now says that an explanation is not proof.
+
+**How much the fixes prove.** After two rounds of changes the model gets those ten cases right. That
+says little, because the prompt was changed while looking at them. The other 110 dev cases, and later
+`heldout-2`, are the test. The prompt stays as it is until the dev run is complete.
+
 ## 26 December 2026: everything around a language model
 
 **Goal.** Let a language model judge cases, with free models only and before having a key. So this part
