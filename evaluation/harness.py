@@ -21,6 +21,9 @@ if not DATABASE.endswith("_eval"):
     raise RuntimeError(f"Refusing to run: this would delete the database '{DATABASE}'.")
 
 
+WITH_PAST = DATABASE.replace("_eval", "_past_eval")
+
+
 def _url(user: str, password: str, database: str = DATABASE) -> str:
     return f"postgresql+psycopg://{user}:{password}@{SERVER}/{database}"
 
@@ -32,7 +35,7 @@ os.environ["INVESTIGATOR_APP_DATABASE_URL"] = _url("investigator_app", "app-loca
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from evaluation.generate import EvalCase, past_time  # noqa: E402
+from evaluation.generate import EvalCase, Truth, past_time  # noqa: E402
 from evaluation.scoring import Outcome  # noqa: E402
 from investigator import api  # noqa: E402
 from investigator.config import OwnerSettings  # noqa: E402
@@ -44,15 +47,29 @@ HEADERS = {"X-Event-Key": "local-event-key", "X-Reviewer-Key": "local-reviewer-k
 WORKER = "investigator.worker"
 
 
+def _create(database: str, copy_of: str = "template1") -> None:
+    admin = sa.create_engine(
+        _url("investigator", "investigator", "postgres"), isolation_level="AUTOCOMMIT"
+    )
+    with admin.connect() as connection:
+        connection.execute(sa.text(f"DROP DATABASE IF EXISTS {database} WITH (FORCE)"))
+        if copy_of != "template1":  # Postgres only copies a database that nobody is using
+            connection.execute(
+                sa.text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :name"
+                ),
+                {"name": copy_of},
+            )
+        connection.execute(sa.text(f"CREATE DATABASE {database} TEMPLATE {copy_of}"))
+    admin.dispose()
+
+
 class System:
-    def __init__(self, version: str = "rules-v1", challenger: str | None = None) -> None:
-        admin = sa.create_engine(
-            _url("investigator", "investigator", "postgres"), isolation_level="AUTOCOMMIT"
-        )
-        with admin.connect() as connection:
-            connection.execute(sa.text(f"DROP DATABASE IF EXISTS {DATABASE} WITH (FORCE)"))
-            connection.execute(sa.text(f"CREATE DATABASE {DATABASE}"))
-        admin.dispose()
+    def __init__(
+        self, version: str = "rules-v1", challenger: str | None = None, with_past: bool = False
+    ) -> None:
+        """`with_past` starts from what make_past() left behind, instead of from nothing."""
+        _create(DATABASE, WITH_PAST if with_past else "template1")
         setup(OwnerSettings())
         self.owner = sa.create_engine(OwnerSettings().owner_database_url)
         with self.owner.begin() as connection:
@@ -136,6 +153,20 @@ class System:
                                 first_seen_at=when,
                             )
                         )
+
+    def close_all(self, truths: dict[str, Truth]) -> None:
+        """Humans close every case, correctly. From then on they are part of the past, and no
+        longer count as results."""
+        with self.owner.begin() as connection:
+            for state in ("closed_fraud", "closed_legit"):
+                keys = [k for k, t in truths.items() if t.is_fraud == (state == "closed_fraud")]
+                connection.execute(
+                    sa.text(
+                        "UPDATE cases SET state = :state, source = 'import', closed_at = now(), "
+                        "follow_up_at = NULL WHERE transaction_id = ANY(:keys)"
+                    ),
+                    {"state": state, "keys": keys},
+                )
 
     def send(self, cases: Sequence[EvalCase]) -> list[str]:
         """Report every transaction. Returns the API's answers."""
@@ -249,3 +280,18 @@ class System:
                 "GROUP BY case_id) x"
             )[0]["s"]
         )
+
+
+def make_past(version: str, cases: Sequence[EvalCase], truths: dict[str, Truth]) -> None:
+    """A database in which these cases have been investigated and closed. Every System that starts
+    `with_past` is a copy of it, so all versions learn from exactly the same past."""
+    system = System(version)
+    try:
+        system.load_history(cases)
+        system.start_worker()
+        system.send(cases)
+        system.run_until_settled(cases)
+        system.close_all(truths)
+    finally:
+        system.close()
+    _create(WITH_PAST, copy_of=DATABASE)

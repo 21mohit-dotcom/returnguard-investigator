@@ -54,15 +54,21 @@ class OutOfAnswersError(Exception):
     """The model stopped answering, so this run has no result. The answers so far are saved."""
 
 
-def run_version(version: str, cases: Sequence[EvalCase], challenger: str | None = None) -> Run:
-    """One version of the Worker on every case, from an empty database to the last verdict."""
+def configure() -> None:
     # Look for overdue cases every second, because the harness makes days pass at once.
     os.environ["INVESTIGATOR_FOLLOW_UP_CRON"] = "* * * * * *"
     os.environ["INVESTIGATOR_WORKER_CONCURRENCY"] = "8"
     os.environ.setdefault("INVESTIGATOR_LLM_ANSWERS_DIR", str(ANSWERS))
+
+
+def run_version(
+    version: str, cases: Sequence[EvalCase], challenger: str | None = None, with_past: bool = False
+) -> Run:
+    """One version of the Worker on every case, from an empty database to the last verdict."""
+    configure()
     from evaluation.harness import System
 
-    system = System(version, challenger)
+    system = System(version, challenger, with_past)
     try:
         system.load_history(cases)
         system.start_worker()
@@ -81,7 +87,10 @@ def stop_without_answers(system: "System") -> None:
 
 
 def run_adverse(
-    version: str, cases: Sequence[EvalCase], outcomes: Sequence[Outcome]
+    version: str,
+    cases: Sequence[EvalCase],
+    outcomes: Sequence[Outcome],
+    with_past: bool = False,
 ) -> list[dict[str, Any]]:
     from evaluation.adverse import SCENARIOS
     from evaluation.harness import System
@@ -89,7 +98,7 @@ def run_adverse(
     normal = {o.key: o for o in outcomes}
     results = []
     for scenario in SCENARIOS:
-        system = System(version)
+        system = System(version, with_past=with_past)
         try:
             result = scenario(system, cases[:ADVERSE_CASES], normal)
             stop_without_answers(system)

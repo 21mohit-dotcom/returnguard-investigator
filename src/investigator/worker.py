@@ -20,7 +20,7 @@ from dbos import DBOS, DBOSClient, DBOSConfig, SQLAlchemyDatasource
 from sqlalchemy import insert, or_, select
 from sqlalchemy.orm import Session
 
-from investigator import llm, sources
+from investigator import llm, policy, sources
 from investigator.assessment import Assessment, Item, Recommendation, verify_claims
 from investigator.case_file import (
     FOLLOW_UP,
@@ -35,11 +35,11 @@ from investigator.config import worker_settings
 from investigator.executor import Answer, ToolOutcome, call_tool, look
 from investigator.llm import ModelAnswer, ModelRequest, ModelUnavailableError
 from investigator.models import Case, Claim, Evidence, Judgement
-from investigator.policy import Autonomy, Effect
+from investigator.policy import Effect
 from investigator.queueing import APP_NAME, QUEUE, WORKFLOW, WORKFLOW_VERSION
 from investigator.sources import Lookup
 from investigator.states import Actor, CaseState
-from investigator.tools import remote_tools_for
+from investigator.tools import TOOLS, remember, remote_tools_for
 from investigator.versions import VERSIONS, Plan, Version
 
 log = logging.getLogger("investigator.worker")
@@ -183,6 +183,7 @@ def assess(
     result = version.judge(evidence, [a.text for a in answers])
     if isinstance(result, ModelRequest):
         return result
+    remember(session, case)
     verified = verify_claims(result.claims, evidence)
     for claim in verified.claims:
         session.execute(
@@ -238,9 +239,11 @@ def save_challenger(
 
 @db.transaction
 def may_clear_alone(case_id: int) -> bool:
-    limits = current_limits(_session())
     case = lock_case(_session(), case_id)
-    return limits.level >= Autonomy.BOUNDED and case.exposure_inr <= limits.auto_clear_max_inr
+    name = "clear_low_exposure_case"
+    limits, state = current_limits(_session()), CaseState(case.state)
+    decision = policy.check(name, TOOLS[name].rule, limits, state, case.exposure_inr)
+    return decision.effect is Effect.ALLOW
 
 
 @db.transaction

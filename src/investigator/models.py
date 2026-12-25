@@ -11,6 +11,8 @@ worker_settings  kill switch and autonomy level; every change is a new row
 releases         which Worker version is in force and which one shadows it; also append-only
 comparisons      measured results of a challenger against the champion
 judgements       what each version made of each case, including the one that only watches
+case_vectors     what a case looked like, as numbers, to find similar ones
+quality_checks   which cases the Worker cleared alone a human looks at, and what they found
 traces           append-only log of everything that happened to a case
 """
 
@@ -18,6 +20,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     ARRAY,
     Boolean,
@@ -241,6 +244,32 @@ class Judgement(Base):
     recommendation: Mapped[str | None] = mapped_column(String(16))  # empty if it failed
     detail: Mapped[dict[str, Any]]
     created_at: Mapped[datetime] = _now()
+
+
+class CaseVector(Base):
+    __tablename__ = "case_vectors"
+
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), primary_key=True)
+    vector: Mapped[Any] = mapped_column(Vector(11))  # what the numbers mean: precedents.to_vector
+    created_at: Mapped[datetime] = _now()
+
+
+class QualityCheck(Base):
+    __tablename__ = "quality_checks"
+    __table_args__ = (
+        UniqueConstraint("case_id", "round"),
+        CheckConstraint("result IN ('agreed','disagreed')", name="result"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = _case_fk()  # a trigger in the database picks it, see migration 0004
+    round: Mapped[int]
+    version: Mapped[str] = mapped_column(String(48))
+    chosen_at: Mapped[datetime] = _now()
+    result: Mapped[str | None] = mapped_column(String(16))  # empty while it is waiting
+    checked_by: Mapped[str | None] = mapped_column(String(64))
+    checked_at: Mapped[datetime | None]
+    note: Mapped[str | None] = mapped_column(Text)
 
 
 class Trace(Base):

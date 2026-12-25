@@ -22,6 +22,7 @@ export async function show(main) {
     el("p", { class: "lead" }, "These are checked before every action. A better version of the Worker does not get more of them."),
     controls(now),
   ]);
+  draw(main, "earned", [rules.level_3, now], () => earned(rules.level_3, now));
   draw(main, "table", [rules.tools, now.autonomy_level], () => matrix(rules.tools, now.autonomy_level));
   draw(main, "never", rules.reserved_for_humans, (names) =>
     el(
@@ -72,6 +73,32 @@ function controls(now) {
     el("div", { class: "field" }, el("label", { for: "limit" }, "At level 3, clear alone up to (₹)"), limit),
     el("div", { class: "field" }, el("label", { for: "why" }, "Reason for the change"), reason),
     el("button", { type: "submit", class: "primary" }, "Save"),
+  );
+}
+
+function earned({ gates, checks }, now) {
+  const clears = now.autonomy_level === 3;
+  const looked = checks.agreed + checks.disagreed;
+  return el(
+    "section",
+    {},
+    el("h2", {}, clears ? "Level 3 is in force" : "Level 3 has to be earned"),
+    el(
+      "p",
+      {},
+      clears
+        ? "One check that finds a mistake puts the Worker back to level 2."
+        : "Nobody can grant it before the version in force has shown this:",
+    ),
+    el(
+      "ul",
+      { class: "gates" },
+      gates.map((g) =>
+        el("li", { "data-passed": String(g.passed) }, el("span", { class: "result" }, g.passed ? "Pass" : "Not yet"), el("b", {}, g.name), el("span", {}, g.detail)),
+      ),
+    ),
+    (clears || looked > 0) &&
+      el("p", {}, `Of the cases it cleared alone, humans have checked ${looked} and found ${checks.disagreed} wrong. ${checks.waiting} more are waiting for a check. At 10 the Worker stops clearing.`),
   );
 }
 

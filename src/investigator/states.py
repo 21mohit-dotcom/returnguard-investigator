@@ -45,7 +45,8 @@ TRANSITIONS: dict[tuple[CaseState, CaseState], frozenset[Actor]] = {
     (_S.NEEDS_HUMAN, _S.INVESTIGATING): _HUMAN,
     (_S.NEEDS_HUMAN, _S.CLOSED_LEGIT): _HUMAN,
     (_S.NEEDS_HUMAN, _S.CLOSED_FRAUD): _HUMAN,
-    # A human can overturn an automatic clearance found wrong in a quality check.
+    # A quality check confirms an automatic clearance or takes it back.
+    (_S.AUTO_CLEARED, _S.CLOSED_LEGIT): _HUMAN,
     (_S.AUTO_CLEARED, _S.NEEDS_HUMAN): _HUMAN,
 }
 

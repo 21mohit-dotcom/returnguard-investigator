@@ -88,6 +88,12 @@ export function describe(line) {
         text: d.note,
         tone: "key",
       };
+    case "quality_check":
+      return {
+        title: d.agrees ? "Checked: rightly cleared" : "Checked: should not have been cleared",
+        text: d.note,
+        tone: "key",
+      };
     case "customer_message":
       return { title: "Question sent to the customer (simulated)", text: d.text };
     case "transition":
@@ -102,7 +108,7 @@ function moved({ actor, detail }) {
     return { worker: "Started investigating", human: "Sent back to the Worker", system: "Answer received" }[actor];
   }
   if (detail.to === "needs_human") {
-    return actor === "human" ? "Took the clearance back" : "Handed to a human";
+    return "Handed to a human";
   }
   return STATES[detail.to] ?? detail.to;
 }
@@ -135,6 +141,7 @@ export function tell(trace) {
 function saidAlready(line, before) {
   if (line.kind !== "transition") return false;
   if (line.actor === "human") {
+    if (before?.kind === "quality_check") return true;
     return before?.kind === "approval_decided" && line.detail.to === "needs_human";
   }
   if (line.detail.to === "awaiting_approval") return true;

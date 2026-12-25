@@ -132,18 +132,6 @@ def test_in_shadow_mode_the_worker_investigates_but_proposes_nothing(api: Api) -
     assert file["approvals"] == []
 
 
-def test_level_3_clears_small_cases_and_still_asks_about_big_ones(api: Api) -> None:
-    api.limits(autonomy_level=3)
-    small = api.send(risk_score=50, exposure_inr="500")
-    big = api.send(risk_score=50, exposure_inr="500.01")
-    unclear = api.send(risk_score=85, exposure_inr="10")
-    assert api.wait_for(small, "auto_cleared")["approvals"] == []
-    api.wait_for(big, "awaiting_approval")
-    api.wait_for(unclear, "awaiting_approval")
-    assert api.post(f"/cases/{small}/overturn", note="Quality check").status_code == 200
-    assert api.state(small) == "needs_human"
-
-
 def test_a_failing_tool_hands_the_case_over_with_the_reason(
     api: Api, worker: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

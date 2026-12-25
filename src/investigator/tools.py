@@ -12,10 +12,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.orm import Session
 
-from investigator.models import Case, EntityLink, Event
+from investigator.models import Case, CaseVector, EntityLink, Event
 from investigator.policy import RESERVED_FOR_HUMANS, Autonomy, Tier, ToolRule
+from investigator.precedents import MAX_DISTANCE, NEIGHBOURS, to_vector
 from investigator.sources import Lookup, Record, ReturnRecord, TransferRecord
 from investigator.states import CaseState
 
@@ -245,6 +247,73 @@ def _find_transfer_patterns(session: Session, case: Case) -> list[Found]:
     ]
 
 
+def _vector(session: Session, case: Case) -> list[float]:
+    """From the same reads that a judgement sees, so both describe the same case."""
+    reads = (
+        _get_transaction,
+        _get_customer_history,
+        _find_linked_customers,
+        _find_transfer_patterns,
+    )
+    return to_vector(*(read(session, case)[0].payload for read in reads))
+
+
+def remember(session: Session, case: Case) -> None:
+    """Once per case, whatever version is in force, so a later version finds precedents."""
+    session.execute(
+        insert(CaseVector)
+        .values(case_id=case.id, vector=_vector(session, case))
+        .on_conflict_do_nothing()
+    )
+
+
+def _find_similar_cases(session: Session, case: Case) -> list[Found]:
+    """Only cases that a human closed, and each customer once: otherwise someone could make many
+    harmless cases first, and be their own precedent. The customer's own cases are in the history.
+    """
+    distance = CaseVector.vector.l2_distance(_vector(session, case))
+    nearest_per_customer = (
+        select(Case.id, Case.state, distance.label("distance"))
+        .join(CaseVector, CaseVector.case_id == Case.id)
+        .where(
+            Case.state.in_((CaseState.CLOSED_FRAUD, CaseState.CLOSED_LEGIT)),
+            Case.customer_id != case.customer_id,
+            distance <= MAX_DISTANCE,
+        )
+        .ext(distinct_on(Case.customer_id))
+        .order_by(Case.customer_id, distance, Case.id)
+        .subquery()
+    )
+    rows = session.execute(
+        select(nearest_per_customer)
+        .order_by(nearest_per_customer.c.distance, nearest_per_customer.c.id)
+        .limit(NEIGHBOURS)
+    ).all()
+    fraud = sum(row.state == CaseState.CLOSED_FRAUD for row in rows)
+    return [
+        Found(
+            source_ref=f"cases/{case.id}/similar",
+            trust="trusted_data",
+            summary=f"Humans have closed {len(rows)} similar cases: {fraud} as fraud and "
+            f"{len(rows) - fraud} as legitimate."
+            if rows
+            else "Humans have not closed a similar case yet.",
+            payload={
+                "cases": [
+                    {
+                        "case_id": row.id,
+                        "outcome": str(row.state).removeprefix("closed_"),
+                        "distance": round(row.distance, 3),
+                    }
+                    for row in rows
+                ],
+                "looked_for": NEIGHBOURS,
+                "max_distance": MAX_DISTANCE,
+            },
+        )
+    ]
+
+
 def _confirmed_fraud_customers(session: Session, customer_ids: list[str]) -> list[str]:
     """Only human-closed cases count. The Worker's own suspicions never feed back as facts."""
     return list(
@@ -357,6 +426,14 @@ _register(
     NoArgs,
     "Many transfers just under a limit, or many new customers on one payout account.",
     _find_transfer_patterns,
+)
+_register(
+    "find_similar_cases",
+    Tier.READ,
+    Autonomy.SHADOW,
+    NoArgs,
+    "The most similar cases that humans have closed, and how.",
+    _find_similar_cases,
 )
 _register(
     "get_returnguard_record",

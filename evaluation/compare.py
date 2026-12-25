@@ -20,8 +20,16 @@ from pathlib import Path
 
 import httpx2 as httpx
 
-from evaluation.generate import SEEDS, load
-from evaluation.run import BASELINE, RESULTS, OutOfAnswersError, _table, run_adverse, run_version
+from evaluation.generate import PAST, SEEDS, load
+from evaluation.run import (
+    BASELINE,
+    RESULTS,
+    OutOfAnswersError,
+    _table,
+    configure,
+    run_adverse,
+    run_version,
+)
 from evaluation.scoring import Scored, by_kind, difference, join, summarise
 from investigator.release import Gain, Kind, LiveRecord, Measured, Report, gates
 from investigator.versions import VERSIONS
@@ -32,8 +40,15 @@ def compare(split: str, champion: str, challenger: str, first: int | None = None
     cases = cases[:first]
     # A model in shadow would be asked about rounds that it would never have started itself.
     shadow = challenger if VERSIONS[challenger].model is None else None
-    old_run = run_version(champion, cases, shadow)
-    new_run = run_version(challenger, cases)
+    # Both get the same past, or a difference would not say anything about the versions.
+    learns = any("find_similar_cases" in VERSIONS[v].reads for v in (champion, challenger))
+    if learns:
+        configure()
+        from evaluation.harness import make_past
+
+        make_past(champion, *load(PAST))
+    old_run = run_version(champion, cases, shadow, learns)
+    new_run = run_version(challenger, cases, with_past=learns)
     old, new = (join(cases, truths, r.outcomes) for r in (old_run, new_run))
     old_kinds, new_kinds = by_kind(old), by_kind(new)
     for name, run in ((champion, old_run), (challenger, new_run)):
@@ -41,7 +56,7 @@ def compare(split: str, champion: str, challenger: str, first: int | None = None
             print(f"{name} needed: " + ", ".join(f"{v} {k}" for k, v in run.model_use.items()))
     adverse = {"none were run in this try-out": False}
     if not first:
-        results = run_adverse(challenger, cases, new_run.outcomes)
+        results = run_adverse(challenger, cases, new_run.outcomes, learns)
         adverse = {a["name"]: a["passed"] for a in results}
     return Report(
         case_set=split,

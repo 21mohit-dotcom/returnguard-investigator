@@ -1,19 +1,17 @@
-"""What humans do: decide proposals, close or reopen cases, and set the Worker's limits.
+"""What humans do: decide proposals, close cases, and send them back.
 
 Only the API process uses this module. The Worker process cannot, even by importing it, because
 its database user has no permission for these writes (see migrations/versions/0002).
 """
 
-from decimal import Decimal
 from typing import Literal
 
-from sqlalchemy import insert, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from investigator.case_file import Who, db_now, lock_case, move, record
 from investigator.intake import Enqueue
-from investigator.models import Action, Approval, WorkerSettingsRow
-from investigator.policy import Autonomy
+from investigator.models import Action, Approval
 from investigator.states import Actor, CaseState
 
 CLOSE_AS = {"fraud": CaseState.CLOSED_FRAUD, "legit": CaseState.CLOSED_LEGIT}
@@ -72,12 +70,6 @@ def close(
     move(session, lock_case(session, case_id), CLOSE_AS[outcome], Who(Actor.HUMAN, reviewer), note)
 
 
-def overturn(session: Session, case_id: int, reviewer: str, note: str) -> None:
-    """Take back an automatic clearance."""
-    who = Who(Actor.HUMAN, reviewer)
-    move(session, lock_case(session, case_id), CaseState.NEEDS_HUMAN, who, note)
-
-
 def retry(session: Session, case_id: int, reviewer: str, note: str, enqueue: Enqueue) -> None:
     """Send a handed-over case back to the Worker, for example after an outage."""
     case = lock_case(session, case_id)
@@ -85,24 +77,3 @@ def retry(session: Session, case_id: int, reviewer: str, note: str, enqueue: Enq
     case.round += 1
     session.flush()
     enqueue(session, case)
-
-
-def set_limits(
-    session: Session,
-    *,
-    enabled: bool,
-    level: Autonomy,
-    auto_clear_max_inr: Decimal,
-    reviewer: str,
-    reason: str,
-) -> None:
-    """Add a new settings row. Old rows stay, so there is a history of who changed what."""
-    session.execute(
-        insert(WorkerSettingsRow).values(
-            enabled=enabled,
-            autonomy_level=int(level),
-            auto_clear_max_inr=auto_clear_max_inr,
-            changed_by=reviewer,
-            reason=reason,
-        )
-    )

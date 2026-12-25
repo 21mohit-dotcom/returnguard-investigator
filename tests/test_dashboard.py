@@ -82,4 +82,5 @@ def test_the_permissions_shown_are_the_ones_enforced(api: Api) -> None:
     assert set(effects) == set(TOOLS)
     assert effects["propose_disposition"] == ["deny", *["needs_approval"] * 3]
     assert effects["clear_low_exposure_case"] == ["deny", "deny", "deny", "allow"]
+    assert [g["passed"] for g in shown["level_3"]["gates"]] == [False, True]
     assert set(shown["reserved_for_humans"]) == RESERVED_FOR_HUMANS

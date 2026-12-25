@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
-from investigator.models import Case, Release, Trace, WorkerSettingsRow
+from investigator.models import Case, QualityCheck, Release, Trace, WorkerSettingsRow
 from investigator.policy import Autonomy, Limits
 from investigator.states import CLOSED, Actor, CaseState, check_transition
 
@@ -76,6 +76,9 @@ def current_limits(session: Session) -> Limits:
         enabled=row.enabled,
         level=Autonomy(row.autonomy_level),
         auto_clear_max_inr=row.auto_clear_max_inr,
+        checks_waiting=session.scalars(
+            select(func.count(QualityCheck.id)).where(QualityCheck.result.is_(None))
+        ).one(),
     )
 
 

@@ -87,6 +87,9 @@ class ApiSettings(_Settings):
     min_score_to_investigate: int = 41
     # A challenger must have judged this many live cases in shadow before it can be promoted.
     min_live_cases_to_promote: int = 20
+    # Humans must have agreed with this many clearances in a row before level 3. With 30 right out
+    # of 30, the true error rate is still only known to be below about 10%.
+    min_record_to_clear_alone: int = 30
 
 
 class OwnerSettings(_Settings):

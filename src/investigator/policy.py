@@ -27,6 +27,10 @@ class Autonomy(IntEnum):
     BOUNDED = 3  # may also clear low-exposure cases that look legitimate
 
 
+# With this many of its own clearances waiting for a human check, the Worker clears nothing more.
+MAX_CHECKS_WAITING = 10
+
+
 class Effect(StrEnum):
     ALLOW = "allow"
     NEEDS_APPROVAL = "needs_approval"
@@ -67,6 +71,7 @@ class Limits:
     enabled: bool
     level: Autonomy
     auto_clear_max_inr: Decimal
+    checks_waiting: int = 0
 
 
 @dataclass(frozen=True)
@@ -99,6 +104,8 @@ def check(
     if rule.tier is Tier.BOUNDED:
         if limits.level < Autonomy.BOUNDED:
             return deny("Acting without approval needs autonomy level 3.")
+        if limits.checks_waiting >= MAX_CHECKS_WAITING:
+            return deny(f"{limits.checks_waiting} earlier clearances wait for a human check.")
         if exposure_inr > limits.auto_clear_max_inr:
             return deny(
                 f"Exposure ₹{exposure_inr} is above the ₹{limits.auto_clear_max_inr} "

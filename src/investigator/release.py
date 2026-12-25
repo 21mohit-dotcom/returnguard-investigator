@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, insert, select, text
 from sqlalchemy.orm import Session, aliased
 
+from investigator.autonomy import Gate, step_down
 from investigator.case_file import current_release
 from investigator.models import Case, Comparison, Judgement, Release
 from investigator.versions import VERSIONS
@@ -124,13 +125,6 @@ def live_record(session: Session, champion: str, challenger: str) -> LiveRecord:
 
 
 # ---------- the gates ----------
-
-
-@dataclass(frozen=True)
-class Gate:
-    name: str
-    passed: bool
-    detail: str
 
 
 def gates(report: Report, live: LiveRecord, min_live_cases: int) -> list[Gate]:
@@ -274,6 +268,7 @@ def promote(
         changed_by=reviewer,
         reason=reason,
     )
+    step_down(session, reviewer, f"{now.challenger} still has to earn level 3.")
     return now.challenger
 
 
@@ -300,6 +295,7 @@ def roll_back(session: Session, reviewer: str, reason: str) -> str:
         changed_by=reviewer,
         reason=reason,
     )
+    step_down(session, reviewer, f"Went back to {before.champion}, so level 3 is earned again.")
     return before.champion
 
 

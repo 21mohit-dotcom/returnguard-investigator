@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Engine, create_engine, func, select, text
 from sqlalchemy.orm import Session
 
-from investigator import dashboard, intake, release, review
+from investigator import autonomy, dashboard, intake, release, review
 from investigator.case_file import CaseNotFoundError
 from investigator.config import api_settings
 from investigator.intake import Enqueue, EventIn
@@ -87,6 +87,7 @@ def _not_found(_: Request, error: Exception) -> JSONResponse:
 @app.exception_handler(IllegalTransitionError)
 @app.exception_handler(review.AlreadyDecidedError)
 @app.exception_handler(release.ReleaseError)
+@app.exception_handler(autonomy.NotEarnedError)
 def _conflict(_: Request, error: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, 409)
 
@@ -107,6 +108,11 @@ class DecisionIn(BaseModel):
 
 class CloseIn(BaseModel):
     outcome: Literal["fraud", "legit"]
+    note: str = Field(min_length=1, max_length=2000)
+
+
+class CheckIn(BaseModel):
+    agrees: bool
     note: str = Field(min_length=1, max_length=2000)
 
 
@@ -226,10 +232,10 @@ def post_close(case_id: int, body: CloseIn, db: Db, who: Reviewer) -> dict[str, 
     return {"status": "closed"}
 
 
-@app.post("/cases/{case_id}/overturn")
-def post_overturn(case_id: int, body: NoteIn, db: Db, who: Reviewer) -> dict[str, str]:
-    review.overturn(db, case_id, who, body.note)
-    return {"status": "needs_human"}
+@app.post("/cases/{case_id}/check")
+def post_check(case_id: int, body: CheckIn, db: Db, who: Reviewer) -> dict[str, str]:
+    """Look at a case that the Worker cleared alone. If it was wrong, it also loses level 3."""
+    return {"case_state": autonomy.check(db, case_id, body.agrees, who, body.note)}
 
 
 @app.post("/cases/{case_id}/retry", status_code=202)
@@ -258,7 +264,7 @@ def get_activity(
 
 @app.get("/permissions")
 def get_permissions(db: Db, _: Reviewer) -> dict[str, Any]:
-    return dashboard.permissions(db)
+    return dashboard.permissions(db, api_settings().min_record_to_clear_alone)
 
 
 # ---------- the Worker's limits: kill switch and autonomy ----------
@@ -273,13 +279,14 @@ def get_limits(db: Db, _: Reviewer) -> list[dict[str, Any]]:
 
 @app.post("/limits", status_code=201)
 def post_limits(body: LimitsIn, db: Db, who: Reviewer) -> dict[str, str]:
-    review.set_limits(
+    autonomy.set_limits(
         db,
         enabled=body.enabled,
         level=body.autonomy_level,
         auto_clear_max_inr=body.auto_clear_max_inr,
         reviewer=who,
         reason=body.reason,
+        record_needed=api_settings().min_record_to_clear_alone,
     )
     return {"status": "in force"}
 
@@ -316,7 +323,7 @@ def post_comparison(body: release.Report, db: Db, who: Reviewer) -> dict[str, in
 
 
 @app.get("/versions/comparisons/{comparison_id}/gates")
-def get_gates(comparison_id: int, db: Db, _: Reviewer) -> list[release.Gate]:
+def get_gates(comparison_id: int, db: Db, _: Reviewer) -> list[autonomy.Gate]:
     """What would happen if someone promoted now."""
     return release.check_gates(db, comparison_id, api_settings().min_live_cases_to_promote)
 

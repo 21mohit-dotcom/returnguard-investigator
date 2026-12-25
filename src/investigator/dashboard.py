@@ -6,8 +6,9 @@ from typing import Any
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
+from investigator import autonomy
 from investigator.case_file import current_limits, current_release
-from investigator.models import Action, Approval, Case, Comparison, Trace
+from investigator.models import Action, Approval, Case, Comparison, QualityCheck, Trace
 from investigator.policy import RESERVED_FOR_HUMANS, Autonomy, Limits, check
 from investigator.states import CLOSED, Actor, CaseState
 from investigator.tools import TOOLS
@@ -34,7 +35,8 @@ def work(session: Session) -> dict[str, Any]:
         .outerjoin(Approval, (Approval.case_id == Case.id) & Approval.decision.is_(None))
         .outerjoin(Action, Action.id == Approval.action_id)
     )
-    still_open = Case.state.not_in(CLOSED)
+    to_check = select(QualityCheck.case_id).where(QualityCheck.result.is_(None))
+    still_open = Case.state.not_in(CLOSED) | Case.id.in_(to_check)
     rows = [
         *session.execute(
             query.where(still_open)
@@ -45,6 +47,7 @@ def work(session: Session) -> dict[str, Any]:
             query.where(~still_open).order_by(Case.closed_at.desc()).limit(FINISHED_SHOWN)
         ),
     ]
+    checks = set(session.scalars(to_check))
     limits = current_limits(session)
     release = current_release(session)
     champion = VERSIONS.get(release.champion)
@@ -71,6 +74,7 @@ def work(session: Session) -> dict[str, Any]:
                 "needs_human_reason": case.needs_human_reason,
                 "opened_at": case.opened_at,
                 "closed_at": case.closed_at,
+                "check_waiting": case.id in checks,
                 "proposal": tool and {"tool": tool, "outcome": args.get("outcome")},
             }
             for case, _, tool, args in rows
@@ -108,7 +112,7 @@ def activity(session: Session, group: str | None, before: int | None) -> dict[st
     }
 
 
-def permissions(session: Session) -> dict[str, Any]:
+def permissions(session: Session, record_needed: int) -> dict[str, Any]:
     """What each tool may do at each level. It asks the real policy check, so this cannot drift."""
     limits = current_limits(session)
 
@@ -118,6 +122,10 @@ def permissions(session: Session) -> dict[str, Any]:
         return check(name, TOOLS[name].rule, allowed, CaseState.INVESTIGATING, exposure).effect
 
     return {
+        "level_3": {
+            "gates": autonomy.gates(session, limits.auto_clear_max_inr, record_needed),
+            "checks": autonomy.checks(session),
+        },
         "tools": [
             {
                 "name": name,

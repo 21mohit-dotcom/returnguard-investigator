@@ -5,17 +5,17 @@ from pathlib import Path
 import pytest
 
 import investigator
-from evaluation.generate import MIX, SEEDS, EvalCase, Truth, build, files
+from evaluation.generate import MIX, PAST, SEEDS, EvalCase, Truth, build, files
 from evaluation.scoring import ASSUMPTIONS, Outcome, Scored, difference, join, summarise
 
 
-@pytest.mark.parametrize("split", SEEDS)
+@pytest.mark.parametrize("split", [*SEEDS, PAST])
 def test_the_committed_cases_are_exactly_what_the_generator_makes(split: str) -> None:
     for path, content in files(split).items():
         assert path.read_text(encoding="utf-8") == content
 
 
-@pytest.mark.parametrize("split", SEEDS)
+@pytest.mark.parametrize("split", [*SEEDS, PAST])
 def test_the_cases_given_to_the_worker_do_not_reveal_the_answer(split: str) -> None:
     cases, truths = build(split)
     assert {c.key for c in cases} == {t.key for t in truths}
@@ -29,7 +29,8 @@ def test_the_splits_do_not_share_customers_or_identifiers() -> None:
         cases, _ = build(split)
         return {v for c in cases for k in ("customer_id", "device") for v in [c.event[k]]}
 
-    assert not ids("dev") & ids("heldout")
+    splits = [ids(split) for split in (*SEEDS, PAST)]
+    assert sum(map(len, splits)) == len(set().union(*splits))
 
 
 def test_the_worker_cannot_see_the_evaluation() -> None:

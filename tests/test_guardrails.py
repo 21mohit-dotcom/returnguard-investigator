@@ -90,6 +90,11 @@ INSERT_ACTION = (
         ("UPDATE cases SET customer_id = 'someone-else'", "permission denied"),
         (INSERT_SETTINGS, "permission denied"),
         ("UPDATE worker_settings SET autonomy_level = 3", "permission denied"),
+        ("SELECT case_id FROM quality_checks", "permission denied"),
+        ("UPDATE quality_checks SET result = 'agreed'", "permission denied"),
+        ("DELETE FROM quality_checks", "permission denied"),
+        ("UPDATE case_vectors SET vector = NULL", "permission denied"),
+        ("INSERT INTO quality_checks (case_id) VALUES (1)", "permission denied"),
         ("DELETE FROM worker_settings", "permission denied"),
         (
             "INSERT INTO approvals (case_id, action_id, decision, decided_by)"

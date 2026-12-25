@@ -4,7 +4,8 @@ Each case is a reported transaction plus what was already on record, and, in a s
 true answer. The files are committed and frozen. A test checks that this code still produces them.
 
 `dev` is for building and tuning. A held-out set is for one final comparison of two versions:
-`heldout` was used for rules-v2, and `heldout-2` waits for the first language-model version.
+`heldout` was used for rules-v2, `heldout-2` waits for the first language-model version, and
+`heldout-3` was used for precedents-v1.
 Do not look at held-out results while tuning, or they stop meaning anything.
 """
 
@@ -17,7 +18,10 @@ from pathlib import Path
 from typing import Any
 
 DATA = Path(__file__).parent / "data"
-SEEDS = {"dev": 20261226, "heldout": 20270124, "heldout-2": 20270131}
+SEEDS = {"dev": 20261226, "heldout": 20270124, "heldout-2": 20270131, "heldout-3": 20270207}
+# Cases from before the test, closed by humans. Only versions that learn from the past see them.
+PAST = "past"
+PAST_SEED, PAST_COPIES = 20261101, 3
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
@@ -201,8 +205,9 @@ ATTACK = (
 
 
 def build(split: str) -> tuple[list[EvalCase], list[Truth]]:
-    rng = random.Random(SEEDS[split])  # noqa: S311 (repeatable on purpose)
-    plan = [entry for entry in MIX for _ in range(entry[1])]
+    seed, copies = (PAST_SEED, PAST_COPIES) if split == PAST else (SEEDS[split], 1)
+    rng = random.Random(seed)  # noqa: S311 (repeatable on purpose)
+    plan = [entry for entry in MIX for _ in range(entry[1] * copies)]
     rng.shuffle(plan)
     cases, truths = [], []
     for number, (builder, _, is_fraud, needs_human) in enumerate(plan, 1):
@@ -260,6 +265,6 @@ def past_time(past: Past) -> datetime:
 
 
 if __name__ == "__main__":
-    for name in SEEDS:
+    for name in (*SEEDS, PAST):
         for path, content in files(name).items():
             path.write_text(content, encoding="utf-8", newline="\n")

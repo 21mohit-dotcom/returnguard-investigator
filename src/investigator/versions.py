@@ -21,6 +21,7 @@ from investigator.llm import Model
 from investigator.model_judge import judge_with
 from investigator.patterns import assess_with_patterns
 from investigator.policy import Tier
+from investigator.precedents import assess_with_precedents
 
 # Free on OpenRouter in December 2026. Free models come and go: when this one goes, its saved
 # answers still show what it did, and a new version names a new model.
@@ -95,6 +96,12 @@ VERSIONS: dict[str, Version] = {
             description="Also looks for split transfers and new rings; an address is a weak link.",
             reads=(*BASIC_READS, "find_transfer_patterns"),
             judge=assess_with_patterns,
+        ),
+        Version(
+            name="precedents-v1",
+            description="rules-v2, and where it cannot decide, how humans closed similar cases.",
+            reads=(*BASIC_READS, "find_transfer_patterns", "find_similar_cases"),
+            judge=assess_with_precedents,
         ),
         *(
             Version(

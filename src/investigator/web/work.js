@@ -5,11 +5,13 @@ import { ago, clock, day, draw, el, money } from "./dom.js";
 import { act } from "./app.js";
 import { describe, OUTCOMES, SOURCES, STATES, tell } from "./words.js";
 
+const among = (...states) => (c) => states.includes(c.state) && !c.check_waiting;
 const GROUPS = [
-  ["Needs you", ["awaiting_approval", "needs_human"], "Nothing needs a decision right now."],
-  ["Worker is on it", ["new", "investigating"], "No open investigations."],
-  ["Waiting for the customer", ["awaiting_info"], null],
-  ["Finished", ["auto_cleared", "closed_legit", "closed_fraud"], null],
+  ["Needs you", among("awaiting_approval", "needs_human"), "Nothing needs a decision right now."],
+  ["Check what it cleared alone", (c) => c.check_waiting, null],
+  ["Worker is on it", among("new", "investigating"), "No open investigations."],
+  ["Waiting for the customer", among("awaiting_info"), null],
+  ["Finished", among("auto_cleared", "closed_legit", "closed_fraud"), null],
 ];
 
 export async function show(main, caseId, work) {
@@ -39,8 +41,8 @@ function queue(work, caseId) {
   return el(
     "nav",
     { class: "queue", "aria-label": "Cases" },
-    GROUPS.map(([title, states, empty]) => {
-      const cases = work.cases.filter((c) => states.includes(c.state));
+    GROUPS.map(([title, belongs, empty]) => {
+      const cases = work.cases.filter(belongs);
       if (!cases.length && !empty) return null;
       return el(
         "section",
@@ -149,9 +151,16 @@ function decision(c, pending, proposal) {
       true,
     );
   if (c.state === "auto_cleared")
-    return form("The Worker cleared this by itself", null, "Why should it be looked at again?", [
-      ["Take it back", "quiet", (note) => post(`/cases/${c.id}/overturn`, { note })],
-    ], true);
+    return form(
+      "The Worker cleared this by itself",
+      "Was that right? If not, the case comes to you, and the Worker has to ask before it clears anything again.",
+      "What did you check?",
+      [
+        ["It was right", "primary", (note) => post(`/cases/${c.id}/check`, { agrees: true, note })],
+        ["It was wrong", "danger", (note) => post(`/cases/${c.id}/check`, { agrees: false, note })],
+      ],
+      true,
+    );
   return null;
 }
 
