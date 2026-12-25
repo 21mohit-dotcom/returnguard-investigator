@@ -1,0 +1,14 @@
+# Lets the Worker reach a language model. Without this file it cannot reach the internet at all:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.model.yml up --build --detach
+#
+# It opens every host and not only the model's. To allow one host, put a filtering proxy in between.
+name: returnguard-investigator
+
+services:
+  worker:
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      INVESTIGATOR_OLLAMA_URL: http://host.docker.internal:11434/v1
+    extra_hosts: ["host.docker.internal:host-gateway"] # Ollama runs on your computer, not in Docker
+    networks: [inside, default]

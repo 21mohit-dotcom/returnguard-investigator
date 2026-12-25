@@ -58,6 +58,7 @@ services:
       INVESTIGATOR_FINERACT_USERNAME: investigator-reader
       INVESTIGATOR_FINERACT_PASSWORD: Reader-local-2026!
     ports: ["127.0.0.1:8011:8000"]
+    networks: [default, inside]
     depends_on:
       setup: { condition: service_completed_successfully }
 

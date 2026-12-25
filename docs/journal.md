@@ -2,6 +2,15 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 26 December 2026: what other frameworks taught us
+
+**Goal.** Find out whether OpenClaw, NemoClaw, NanoClaw or Hermes should be the foundation.
+[The comparison](frameworks.md)
+
+**Outcome.** No, but reading NanoClaw's security model showed a hole here. We relied on the Worker's code
+having no reason to contact other hosts, and nothing outside the code enforced it. Its container now sits in
+a network without a way out, and a check on GitHub tries to get out on every push.
+
 ## 26 December 2026: earning freedom, and learning from closed cases
 
 **Goal.** Make level 3 something the Worker can earn, and let it use what humans decided before.

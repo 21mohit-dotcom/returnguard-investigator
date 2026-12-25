@@ -81,6 +81,13 @@ uv run python -m evaluation.compare rules-v2 nemotron-v1 --cases 10    # a try-o
 uv run python -m evaluation.compare rules-v2 nemotron-v1               # all dev cases
 ```
 
+To let the Worker in Docker use a model, start it with `docker-compose.model.yml` as well. Without that file
+its container has no way to the internet:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.model.yml up --build --detach
+```
+
 **Ollama.** Install it from ollama.com. The model is a download of about 3.4 GB.
 
 ```bash

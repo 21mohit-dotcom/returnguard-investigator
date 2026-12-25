@@ -35,6 +35,9 @@ the versions listed at the end. Nothing here was installed.
   [read-only gateway](adr/006-read-only-gateway.md) does the same for ReturnGuard and Fineract.
 - **When unsure, refuse.** In NanoClaw every failure in an approval ends in "no". Here a failed read or an
   unavailable model ends with a human.
+- **A closed network around the process.** NanoClaw's agents have no route except through its gateway. This
+  comparison showed that nothing stopped our Worker's container from reaching other hosts. Now it can only
+  reach the database and the gateway, unless a language model is switched on.
 - **Small enough to read.** NanoClaw's reason to exist, and a good rule for something that has to be
   explained to an auditor.
 
@@ -50,9 +53,8 @@ the versions listed at the end. Nothing here was installed.
 
 ## Where one of them would help
 
-- **OpenShell around the Worker process.** The Worker needs its database, the gateway and perhaps one model
-  provider. Today that is a matter of which code exists, and nothing stops its container from reaching other
-  hosts. A network rule outside the process would. This is the most useful gap the comparison found.
+- **OpenShell around the Worker process.** With a language model, the Worker's container can reach the whole
+  internet, although it needs one host. OpenShell can allow exactly that host and add the key on the way.
 - **OpenClaw or NanoClaw as a doorbell.** A reviewer could be told in a chat app that a case is waiting. The
   decision itself should stay in the dashboard, next to the evidence.
 

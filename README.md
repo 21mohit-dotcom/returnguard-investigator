@@ -19,16 +19,17 @@ ReturnGuard gives a transaction a risk score, and this Worker finds out what is 
 It cannot block a customer, authorise or refund money, change a risk rule, raise its own autonomy,
 promote its own new version, or close a case with a verdict. If it has [earned level 3](docs/autonomy.md), it may
 close the investigation of a small case that looks harmless. That releases no refund and no transfer
-anywhere. Four layers stop it from doing more:
+anywhere. Five layers stop it from doing more:
 
 | Layer | What it does | Where |
 |---|---|---|
 | No such tool | The Worker has eleven tools. None can do these things, and registering one with a reserved name raises an error. | `tools.py` |
 | Policy check | Runs before every tool call. Anything not explicitly allowed is denied and written to the trace. | `policy.py` |
 | Database rights | The Worker's database user has no right to write a decision, change the limits, choose its version, or edit history. | `migrations/versions/0002_guardrails.py` |
+| No way out | The Worker's container has a network that only leads to the database and the gateway. `scripts/check_network.py` tries it. | `docker-compose.yml` |
 | Separate processes | Reviewer keys and human actions exist only in the API process. The logins to ReturnGuard and Fineract exist only in the read-only gateway. | `config.py`, `review.py`, `gateway.py` |
 
-`tests/test_guardrails.py` attacks the last two directly, using the Worker's own database login.
+`tests/test_guardrails.py` attacks the database rights directly, using the Worker's own database login.
 
 ## Run it
 
@@ -229,5 +230,3 @@ More: [architecture](docs/architecture.md) Â· [evaluation](docs/evaluation.md) Â
 ## What comes next
 
 1. Finish measuring the language-model versions. They have to beat the rules, through the same gates.
-2. Limit from outside which hosts the Worker's container can reach
-   ([why](docs/frameworks.md#where-one-of-them-would-help)).

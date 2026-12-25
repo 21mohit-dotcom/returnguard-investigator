@@ -77,6 +77,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - run: docker compose up --build --detach
       - run: uv run --frozen python scripts/demo.py
+      - run: uv run --frozen python scripts/check_network.py
       - run: uv run --frozen python scripts/demo_versions.py
       - run: uv run --frozen python scripts/demo_autonomy.py
       - if: failure()

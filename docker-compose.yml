@@ -13,6 +13,7 @@ services:
       POSTGRES_DB: investigator
     ports: ["127.0.0.1:5433:5432"] # 5433, so it can run next to ReturnGuard's database
     volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [default, inside]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U investigator"]
       interval: 3s
@@ -38,19 +39,22 @@ services:
     depends_on:
       setup: { condition: service_completed_successfully }
 
-  # The Worker gets its own limited database login and, if you set one, a key for a language model.
+  # The Worker gets its own limited database login, and a network without a way out. It can reach the
+  # database and the gateway, and nothing else. docker-compose.model.yml opens it for a language model.
   worker:
     image: returnguard-investigator
     command: ["python", "-m", "investigator.worker"]
     environment:
       INVESTIGATOR_WORKER_DATABASE_URL: postgresql+psycopg://investigator_worker:worker-local@db:5432/investigator
       INVESTIGATOR_DEMO_PAUSE_SECONDS: ${DEMO_PAUSE_SECONDS:-0}
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      INVESTIGATOR_OLLAMA_URL: http://host.docker.internal:11434/v1
-    extra_hosts: ["host.docker.internal:host-gateway"] # Ollama runs on your computer, not in Docker
+    networks: [inside]
     restart: unless-stopped
     depends_on:
       setup: { condition: service_completed_successfully }
+
+networks:
+  inside:
+    internal: true
 
 volumes:
   pgdata:
