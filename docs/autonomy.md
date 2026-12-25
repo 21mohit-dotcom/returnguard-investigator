@@ -10,6 +10,18 @@ At level 2 a human approves everything. At level 3 the Worker may close small ca
 legitimate by itself. That is the only thing it can ever do alone. It never decides that something is
 fraud, and it never touches money or a customer.
 
+**Clearing a case moves no money.** It closes the investigation and nothing else. No refund or transfer is
+released in any system, because of three things:
+
+- The step changes the state of one row in our own database (`executor.py`). There is no tool that pays,
+  refunds or releases.
+- The only way to ReturnGuard and Fineract is the gateway, and it only reads. Apart from logging in, it sends
+  them no request that could change anything, and `tests/test_gateway.py` checks that.
+- A return that ReturnGuard has put on hold stays on hold there, until one of its own analysts decides.
+
+Whoever connects a payment system later must keep it that way: `auto_cleared` means "the Worker found
+nothing suspicious", and never "pay". Only a decision by a human may lead to a payment.
+
 | Step | Rule | Why |
 |---|---|---|
 | **Earn** | Humans closed the last 30 small cases that this version called legitimate, all as legitimate | A test on made-up cases is not enough to act on real ones |

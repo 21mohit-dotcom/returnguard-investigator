@@ -17,7 +17,9 @@ ReturnGuard gives a transaction a risk score, and this Worker finds out what is 
 ## What the Worker can never do
 
 It cannot block a customer, authorise or refund money, change a risk rule, raise its own autonomy,
-promote its own new version, or close a case with a verdict. Four layers stop it:
+promote its own new version, or close a case with a verdict. If it has [earned level 3](docs/autonomy.md), it may
+close the investigation of a small case that looks harmless. That releases no refund and no transfer
+anywhere. Four layers stop it from doing more:
 
 | Layer | What it does | Where |
 |---|---|---|
@@ -211,7 +213,7 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 
 `evaluation/` holds the made-up cases, their true answers and the scoring. The Worker never sees it.
 
-More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [autonomy](docs/autonomy.md) · [precedents](docs/precedents.md) · [decisions](docs/adr) · [journal](docs/journal.md)
+More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [autonomy](docs/autonomy.md) · [precedents](docs/precedents.md) · [other frameworks](docs/frameworks.md) · [decisions](docs/adr) · [journal](docs/journal.md)
 
 ## Limits of this version
 
@@ -227,4 +229,5 @@ More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) �
 ## What comes next
 
 1. Finish measuring the language-model versions. They have to beat the rules, through the same gates.
-2. Compare this design with general agent frameworks.
+2. Limit from outside which hosts the Worker's container can reach
+   ([why](docs/frameworks.md#where-one-of-them-would-help)).

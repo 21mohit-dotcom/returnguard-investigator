@@ -153,7 +153,7 @@ function decision(c, pending, proposal) {
   if (c.state === "auto_cleared")
     return form(
       "The Worker cleared this by itself",
-      "Was that right? If not, the case comes to you, and the Worker has to ask before it clears anything again.",
+      "This closed the investigation and moved no money. Was it right? If not, the case comes to you, and the Worker has to ask before it clears anything again.",
       "What did you check?",
       [
         ["It was right", "primary", (note) => post(`/cases/${c.id}/check`, { agrees: true, note })],
