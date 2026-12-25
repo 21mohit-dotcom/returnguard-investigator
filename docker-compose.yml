@@ -1,0 +1,52 @@
+# The whole system:  docker compose up --build
+# API and its docs: http://localhost:8010/docs
+#
+# db -> setup (creates tables and the two database users, then exits) -> api and worker
+name: returnguard-investigator
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: investigator
+      POSTGRES_PASSWORD: investigator
+      POSTGRES_DB: investigator
+    ports: ["127.0.0.1:5433:5432"] # 5433, so it can run next to ReturnGuard's database
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U investigator"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  setup:
+    build: .
+    image: returnguard-investigator
+    command: ["python", "-m", "investigator.setup_db"]
+    environment:
+      INVESTIGATOR_OWNER_DATABASE_URL: postgresql+psycopg://investigator:investigator@db:5432/investigator
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    image: returnguard-investigator
+    environment:
+      INVESTIGATOR_APP_DATABASE_URL: postgresql+psycopg://investigator_app:app-local@db:5432/investigator
+      INVESTIGATOR_EVENT_API_KEY: local-event-key
+      INVESTIGATOR_REVIEWER_KEYS: '{"local-reviewer-key": "local-reviewer"}'
+    ports: ["127.0.0.1:8010:8000"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  # The Worker gets one secret: its own limited database login.
+  worker:
+    image: returnguard-investigator
+    command: ["python", "-m", "investigator.worker"]
+    environment:
+      INVESTIGATOR_WORKER_DATABASE_URL: postgresql+psycopg://investigator_worker:worker-local@db:5432/investigator
+    restart: unless-stopped
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:

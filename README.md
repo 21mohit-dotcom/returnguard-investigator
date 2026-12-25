@@ -1,0 +1,124 @@
+# ReturnGuard Investigator
+
+A Worker that investigates suspicious returns and transactions. It gathers evidence, keeps facts
+apart from assumptions, proposes what to do, and follows up on unanswered cases. A human makes
+every decision that affects a customer.
+
+It takes over where [ReturnGuard](https://github.com/21mohit-dotcom/Return_risk_Analyser) stops:
+ReturnGuard gives a transaction a risk score, and this Worker finds out what is behind the score.
+
+> **Status: foundation.** The case workflow, permission checks, evidence rules, approvals,
+> follow-up and crash recovery work and are tested. The judgement itself is still a set of simple
+> rules, which will be the baseline for a language-model version. See [what comes next](#what-comes-next).
+
+## What the Worker can never do
+
+It cannot block a customer, authorise or refund money, change a risk rule, raise its own autonomy,
+or close a case with a verdict. Four layers stop it:
+
+| Layer | What it does | Where |
+|---|---|---|
+| No such tool | The Worker has seven tools. None can do these things, and registering one with a reserved name raises an error. | `tools.py` |
+| Policy check | Runs before every tool call. Anything not explicitly allowed is denied and written to the trace. | `policy.py` |
+| Database rights | The Worker's database user has no right to write a decision, change the limits, or edit history. | `migrations/versions/0002_guardrails.py` |
+| Separate process | Reviewer keys and human actions exist only in the API process. | `config.py`, `review.py` |
+
+`tests/test_guardrails.py` attacks the last two directly, using the Worker's own database login.
+
+## Run it
+
+You need Docker, and [uv](https://docs.astral.sh/uv/) for the demo script.
+
+```bash
+docker compose up --build --detach
+uv run python scripts/demo.py
+```
+
+The demo tells three stories and prints the trace of each: a fraud ring caught through a shared
+payout account, a duplicate event with a note that tries to give the Worker orders, and an unclear
+case that ends with a human. The same output is in
+[docs/traces/first-run.md](docs/traces/first-run.md). The API and its docs are at
+http://localhost:8010/docs (event key `local-event-key`, reviewer key `local-reviewer-key`).
+
+To see recovery, stop the Worker while cases are open and start it again:
+
+```bash
+docker compose kill worker
+docker compose start worker
+```
+
+## Test it
+
+```bash
+docker compose up -d db
+uv run pytest
+```
+
+The tests use their own database, `investigator_test`. They include killing a real Worker process
+before and after each of its seven commits, and checking that nothing is lost or repeated.
+
+## How a case moves
+
+```mermaid
+stateDiagram-v2
+    [*] --> new: event with score 41 or more
+    new --> investigating: Worker
+    investigating --> awaiting_approval: Worker proposes
+    investigating --> needs_human: Worker hands over
+    investigating --> auto_cleared: Worker, level 3 and small amounts only
+    awaiting_approval --> closed_legit: human
+    awaiting_approval --> closed_fraud: human
+    awaiting_approval --> awaiting_info: human approves a question
+    awaiting_approval --> needs_human: human rejects
+    awaiting_info --> investigating: customer replies
+    awaiting_info --> needs_human: no reply
+    needs_human --> investigating: human retries
+    needs_human --> closed_legit: human
+    needs_human --> closed_fraud: human
+    auto_cleared --> needs_human: human overturns
+```
+
+## How much freedom the Worker has
+
+A human sets the level with `POST /limits`. Every change is kept with a name and a reason.
+`enabled: false` is the kill switch: the Worker stops, and its cases go to humans.
+
+| Level | The Worker may |
+|---|---|
+| 0 Shadow | investigate and take notes; humans get every case |
+| 1 Suggest | also propose how to close a case |
+| **2 Assist (default)** | also propose a question to the customer |
+| 3 Bounded | also clear cases that look legitimate, up to an exposure limit |
+
+## Code map
+
+| File | Job |
+|---|---|
+| `states.py` | the workflow above, as one table |
+| `policy.py` | the permission check |
+| `tools.py` | every tool the Worker has |
+| `executor.py` | the single door to the tools |
+| `assessment.py` | weighing evidence, and checking that facts are cited |
+| `worker.py` | the Worker process: investigation and follow-up |
+| `intake.py` | events and customer replies |
+| `review.py` | what humans do |
+| `api.py` | HTTP endpoints |
+| `models.py` | database tables |
+
+More: [architecture](docs/architecture.md) · [decisions](docs/adr) · [journal](docs/journal.md)
+
+## Limits of this version
+
+- All data is made up. Nothing here has been measured on real fraud.
+- Sending a message to a customer is simulated: the approved text is written to the trace.
+- Every reviewer key has the same rights, including changing the Worker's limits.
+- Cases cleared at level 3 are not yet sampled for a quality check, so keep the default level 2.
+- Recovery assumes one Worker process. Several would each need their own executor id.
+
+## What comes next
+
+1. A synthetic data generator with hidden answers, and an evaluation that scores the rules.
+2. ReturnGuard's scoring API and Apache Fineract as read-only sources of evidence.
+3. A language-model investigator that has to beat the rules.
+4. Comparing whole Worker versions, champion against challenger, with a human approving promotion.
+5. Search over past cases, and quality checks that let the Worker earn level 3.
