@@ -8,6 +8,9 @@ actions          every write the Worker made or asked to make
 approvals        a human's answer to a proposal
 entity_links     which customers used which device, address or payout account
 worker_settings  kill switch and autonomy level; every change is a new row
+releases         which Worker version is in force and which one shadows it; also append-only
+comparisons      measured results of a challenger against the champion
+judgements       what each version made of each case, including the one that only watches
 traces           append-only log of everything that happened to a case
 """
 
@@ -196,6 +199,48 @@ class WorkerSettingsRow(Base):
     changed_by: Mapped[str] = mapped_column(String(64))
     reason: Mapped[str] = mapped_column(Text)
     changed_at: Mapped[datetime] = _now()
+
+
+class Release(Base):
+    __tablename__ = "releases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)  # the newest row is the one in force
+    champion: Mapped[str] = mapped_column(String(48))
+    # What the promoted code looked like. Empty only for the version the system started with.
+    champion_fingerprint: Mapped[str | None] = mapped_column(String(16))
+    challenger: Mapped[str | None] = mapped_column(String(48))
+    comparison_id: Mapped[int | None] = mapped_column(ForeignKey("comparisons.id"))
+    kind: Mapped[str] = mapped_column(String(16))  # start, challenger, promotion or rollback
+    changed_by: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(Text)
+    changed_at: Mapped[datetime] = _now()
+
+
+class Comparison(Base):
+    __tablename__ = "comparisons"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    report: Mapped[dict[str, Any]]
+    submitted_by: Mapped[str] = mapped_column(String(64))
+    submitted_at: Mapped[datetime] = _now()
+
+
+class Judgement(Base):
+    __tablename__ = "judgements"
+    __table_args__ = (
+        UniqueConstraint("case_id", "round", "role"),
+        CheckConstraint("role IN ('champion','challenger')", name="role"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = _case_fk()
+    round: Mapped[int]
+    role: Mapped[str] = mapped_column(String(16))
+    version: Mapped[str] = mapped_column(String(48))
+    fingerprint: Mapped[str] = mapped_column(String(16))
+    recommendation: Mapped[str | None] = mapped_column(String(16))  # empty if it failed
+    detail: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime] = _now()
 
 
 class Trace(Base):

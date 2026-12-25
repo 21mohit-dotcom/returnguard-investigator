@@ -108,6 +108,14 @@ INSERT_ACTION = (
             " VALUES (1, 1, 'human', 'mohit', 'approval_decided', '{}')",
             "can only sign the trace as itself",
         ),
+        (
+            "INSERT INTO releases (champion, kind, changed_by, reason)"
+            " VALUES ('rules-v2', 'promotion', 'me', 'x')",
+            "permission denied",
+        ),
+        ("UPDATE releases SET champion = 'rules-v2'", "permission denied"),
+        ("INSERT INTO comparisons (report, submitted_by) VALUES ('{}', 'me')", "permission denied"),
+        ("UPDATE judgements SET recommendation = 'legit'", "permission denied"),
         ("UPDATE traces SET detail = '{}'", "permission denied"),
         ("DELETE FROM traces", "permission denied"),
         ("UPDATE evidence SET trust = 'trusted_data'", "permission denied"),
@@ -160,7 +168,7 @@ def _imports(module: str) -> set[str]:
 def test_the_worker_does_not_load_the_human_side() -> None:
     loaded = _imports("worker")
     assert {"executor", "policy"} <= loaded
-    assert not loaded & {"review", "api", "setup_db", "gateway", "feed"}
+    assert not loaded & {"review", "api", "setup_db", "gateway", "feed", "release"}
 
 
 def test_worker_settings_hold_no_human_secrets() -> None:

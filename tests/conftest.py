@@ -30,7 +30,8 @@ os.environ["INVESTIGATOR_APP_DATABASE_URL"] = APP_URL
 REVIEWER = {"X-Reviewer-Key": "local-reviewer-key"}
 SENDER = {"X-Event-Key": "local-event-key"}
 TABLES = (
-    "traces, approvals, actions, claims, evidence, events, cases, entity_links, worker_settings"
+    "traces, approvals, actions, claims, evidence, events, cases, entity_links, worker_settings, "
+    "judgements, releases, comparisons"
 )
 
 
@@ -67,6 +68,12 @@ def clean(database: sa.Engine) -> sa.Engine:
             sa.text(
                 "INSERT INTO worker_settings (enabled, autonomy_level, auto_clear_max_inr, "
                 "changed_by, reason) VALUES (true, 2, 500, 'test', 'test')"
+            )
+        )
+        connection.execute(
+            sa.text(
+                "INSERT INTO releases (champion, kind, changed_by, reason) "
+                "VALUES ('rules-v1', 'start', 'test', 'test')"
             )
         )
     return database

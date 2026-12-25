@@ -115,6 +115,21 @@ def call_tool(
     return ToolOutcome(decision.effect, decision.reason)
 
 
+def look(session: Session, case: Case, name: str) -> list[Found]:
+    """Read without leaving anything on the case file, for a version that only watches.
+
+    The same policy applies. It only covers our own database: a watching version uses the outside
+    records that the champion has already fetched.
+    """
+    tool = TOOLS[name]
+    decision = policy.check(
+        name, tool.rule, current_limits(session), CaseState(case.state), case.exposure_inr
+    )
+    if decision.effect is not Effect.ALLOW or tool.read is None:
+        raise PermissionError(f"{name}: {decision.reason}")
+    return tool.read(session, case)
+
+
 def _refuse(
     session: Session, case: Case, who: Who, name: str, args: dict[str, Any], reason: str
 ) -> ToolOutcome:

@@ -20,6 +20,8 @@ from investigator.sources import Lookup, Record, ReturnRecord, TransferRecord
 from investigator.states import CaseState
 
 HISTORY_DAYS = 90
+TRANSFER_LIMIT_INR = 5000  # a common limit for one assisted cash transfer
+NEWCOMER_DAYS = 7
 Trust = Literal["trusted_data", "untrusted_text"]
 
 
@@ -197,6 +199,52 @@ def _find_linked_customers(session: Session, case: Case) -> list[Found]:
     ]
 
 
+def _find_transfer_patterns(session: Session, case: Case) -> list[Found]:
+    event = _this_event(session, case)
+    amounts = list(
+        session.scalars(
+            select(Event.exposure_inr).where(
+                Event.customer_id == case.customer_id,
+                Event.occurred_at <= event.occurred_at,
+                Event.occurred_at > event.occurred_at - timedelta(days=1),
+            )
+        )
+    )
+    just_under = [a for a in amounts if TRANSFER_LIMIT_INR * 0.9 <= a < TRANSFER_LIMIT_INR]
+    mine = select(EntityLink.link_value).where(
+        EntityLink.customer_id == case.customer_id, EntityLink.link_type == "payout_account"
+    )
+    newcomers = list(
+        session.scalars(
+            select(EntityLink.customer_id)
+            .where(
+                EntityLink.link_type == "payout_account",
+                EntityLink.link_value.in_(mine),
+                EntityLink.customer_id != case.customer_id,
+                EntityLink.first_seen_at <= event.occurred_at,
+                EntityLink.first_seen_at > event.occurred_at - timedelta(days=NEWCOMER_DAYS),
+            )
+            .distinct()
+            .order_by(EntityLink.customer_id)
+        )
+    )
+    return [
+        Found(
+            source_ref=f"customers/{case.customer_id}/patterns",
+            trust="trusted_data",
+            summary=f"{len(amounts)} transactions in 24 hours, {len(just_under)} of them just "
+            f"under ₹{TRANSFER_LIMIT_INR}; {len(newcomers)} other customers started using the "
+            f"same payout account in the last {NEWCOMER_DAYS} days.",
+            payload={
+                "in_24_hours": len(amounts),
+                "just_under_limit": len(just_under),
+                "limit_inr": TRANSFER_LIMIT_INR,
+                "newcomers_on_payout_account": newcomers,
+            },
+        )
+    ]
+
+
 def _confirmed_fraud_customers(session: Session, customer_ids: list[str]) -> list[str]:
     """Only human-closed cases count. The Worker's own suspicions never feed back as facts."""
     return list(
@@ -301,6 +349,14 @@ _register(
     NoArgs,
     "Other customers on the same device, address or payout account.",
     _find_linked_customers,
+)
+_register(
+    "find_transfer_patterns",
+    Tier.READ,
+    Autonomy.SHADOW,
+    NoArgs,
+    "Many transfers just under a limit, or many new customers on one payout account.",
+    _find_transfer_patterns,
 )
 _register(
     "get_returnguard_record",

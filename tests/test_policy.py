@@ -67,6 +67,7 @@ ALLOW, ASK, DENY = Effect.ALLOW, Effect.NEEDS_APPROVAL, Effect.DENY
         ("get_transaction", [ALLOW, ALLOW, ALLOW, ALLOW]),
         ("get_customer_history", [ALLOW, ALLOW, ALLOW, ALLOW]),
         ("find_linked_customers", [ALLOW, ALLOW, ALLOW, ALLOW]),
+        ("find_transfer_patterns", [ALLOW, ALLOW, ALLOW, ALLOW]),
         ("get_returnguard_record", [ALLOW, ALLOW, ALLOW, ALLOW]),
         ("get_core_banking_record", [ALLOW, ALLOW, ALLOW, ALLOW]),
         ("add_note", [ALLOW, ALLOW, ALLOW, ALLOW]),
@@ -80,7 +81,7 @@ def test_the_autonomy_ladder(name: str, expected: list[Effect]) -> None:
 
 
 def test_every_tool_is_covered_by_the_ladder_test() -> None:
-    assert len(TOOLS) == 9, "Add the new tool to test_the_autonomy_ladder."
+    assert len(TOOLS) == 10, "Add the new tool to test_the_autonomy_ladder."
 
 
 @pytest.mark.parametrize(("exposure", "expected"), [("500", ALLOW), ("500.01", DENY)])

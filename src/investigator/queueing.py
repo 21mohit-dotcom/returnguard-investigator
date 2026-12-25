@@ -14,8 +14,8 @@ WORKFLOW = "investigate"
 APP_NAME = "investigator"
 # DBOS only resumes unfinished work that was started by the same version. Change this when the
 # order of steps in worker.investigate() changes, and only once the queue is empty. It is separate
-# from the Worker version (prompt, model, rules), which can change with cases in progress.
-WORKFLOW_VERSION = "2"
+# from the Worker versions in versions.py, which can change with cases in progress.
+WORKFLOW_VERSION = "3"
 _LOWEST_PRIORITY = 2**31 - 1
 
 

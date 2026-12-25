@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
-from investigator.models import Case, Trace, WorkerSettingsRow
+from investigator.models import Case, Release, Trace, WorkerSettingsRow
 from investigator.policy import Autonomy, Limits
 from investigator.states import CLOSED, Actor, CaseState, check_transition
 
@@ -77,6 +77,10 @@ def current_limits(session: Session) -> Limits:
         level=Autonomy(row.autonomy_level),
         auto_clear_max_inr=row.auto_clear_max_inr,
     )
+
+
+def current_release(session: Session) -> Release:
+    return session.scalars(select(Release).order_by(Release.id.desc()).limit(1)).one()
 
 
 def db_now(session: Session) -> datetime:

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Engine, create_engine, func, select, text
 from sqlalchemy.orm import Session
 
-from investigator import intake, review
+from investigator import intake, release, review
 from investigator.case_file import CaseNotFoundError
 from investigator.config import api_settings
 from investigator.intake import Enqueue, EventIn
@@ -84,6 +84,7 @@ def _not_found(_: Request, error: Exception) -> JSONResponse:
 
 @app.exception_handler(IllegalTransitionError)
 @app.exception_handler(review.AlreadyDecidedError)
+@app.exception_handler(release.ReleaseError)
 def _conflict(_: Request, error: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, 409)
 
@@ -115,6 +116,20 @@ class LimitsIn(BaseModel):
     enabled: bool
     autonomy_level: Autonomy
     auto_clear_max_inr: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class ChallengerIn(BaseModel):
+    version: str | None
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class PromoteIn(BaseModel):
+    comparison_id: int
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class RollbackIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
@@ -242,6 +257,49 @@ def post_limits(body: LimitsIn, db: Db, who: Reviewer) -> dict[str, str]:
         reason=body.reason,
     )
     return {"status": "in force"}
+
+
+# ---------- which version of the Worker is in force ----------
+
+
+@app.get("/versions")
+def get_versions(db: Db, _: Reviewer) -> dict[str, Any]:
+    """Champion, challenger, and how the two compare on live cases."""
+    return release.overview(db)
+
+
+@app.get("/versions/history")
+def get_version_history(db: Db, _: Reviewer) -> list[dict[str, Any]]:
+    return [_row(row) for row in release.history(db)]
+
+
+@app.post("/versions/challenger", status_code=201)
+def post_challenger(body: ChallengerIn, db: Db, who: Reviewer) -> dict[str, str | None]:
+    """Start (or, with null, stop) a version in shadow."""
+    release.set_challenger(db, body.version, who, body.reason)
+    return {"challenger": body.version}
+
+
+@app.post("/versions/comparisons", status_code=201)
+def post_comparison(body: release.Report, db: Db, who: Reviewer) -> dict[str, int]:
+    return {"comparison_id": release.submit_comparison(db, body, who)}
+
+
+@app.get("/versions/comparisons/{comparison_id}/gates")
+def get_gates(comparison_id: int, db: Db, _: Reviewer) -> list[release.Gate]:
+    """What would happen if someone promoted now."""
+    return release.check_gates(db, comparison_id, api_settings().min_live_cases_to_promote)
+
+
+@app.post("/versions/promote", status_code=201)
+def post_promote(body: PromoteIn, db: Db, who: Reviewer) -> dict[str, str]:
+    minimum = api_settings().min_live_cases_to_promote
+    return {"champion": release.promote(db, body.comparison_id, minimum, who, body.reason)}
+
+
+@app.post("/versions/rollback", status_code=201)
+def post_rollback(body: RollbackIn, db: Db, who: Reviewer) -> dict[str, str]:
+    return {"champion": release.roll_back(db, who, body.reason)}
 
 
 @app.get("/summary")

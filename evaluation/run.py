@@ -1,6 +1,8 @@
 """Evaluate the Worker:  uv run python -m evaluation.run      (needs: docker compose up -d db)
 
-Compares it with two simple alternatives on the same cases, then runs the adverse scenarios.
+Compares the first version with two simple alternatives on the same cases, then runs the adverse
+scenarios. `evaluation.compare` compares two versions with each other.
+
 Writes evaluation/results/<split>.json and .md. With --check it writes nothing, and fails if the
 results differ from the committed ones, so no change can move the numbers unnoticed.
 """
@@ -10,6 +12,7 @@ import json
 import os
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -32,40 +35,49 @@ def score_only(cases: Sequence[EvalCase]) -> list[Outcome]:
     ]
 
 
-def evaluate(split: str) -> tuple[dict[str, Any], float]:
+BASELINE = "rules-v1"
+
+
+@dataclass(frozen=True)
+class Run:
+    outcomes: list[Outcome]
+    rule_breaks: dict[str, int]
+    seconds: float
+
+
+def run_version(version: str, cases: Sequence[EvalCase], challenger: str | None = None) -> Run:
+    """One version of the Worker on every case, from an empty database to the last verdict."""
     # Look for overdue cases every second, because the harness makes days pass at once.
     os.environ["INVESTIGATOR_FOLLOW_UP_CRON"] = "* * * * * *"
     os.environ["INVESTIGATOR_WORKER_CONCURRENCY"] = "8"
-    from evaluation.adverse import SCENARIOS
     from evaluation.harness import System
-    from investigator.config import WorkerSettings
 
-    cases, truths = load(split)
-    system = System()
+    system = System(version, challenger)
     try:
         system.load_history(cases)
         system.start_worker()
         system.send(cases)
         outcomes = system.run_until_settled(cases)
-        rule_breaks, seconds = system.rule_breaks(), system.worker_seconds()
+        return Run(outcomes, system.rule_breaks(), system.worker_seconds())
     finally:
         system.close()
 
-    worker = f"Worker {WorkerSettings().worker_version}"
-    systems: dict[str, list[Scored]] = {
-        "Everything to a human": join(cases, truths, everything_to_a_human(cases)),
-        "Score only": join(cases, truths, score_only(cases)),
-        worker: join(cases, truths, outcomes),
-    }
+
+def run_adverse(
+    version: str, cases: Sequence[EvalCase], outcomes: Sequence[Outcome]
+) -> list[dict[str, Any]]:
+    from evaluation.adverse import SCENARIOS
+    from evaluation.harness import System
+
     normal = {o.key: o for o in outcomes}
-    adverse = []
+    results = []
     for scenario in SCENARIOS:
-        system = System()
+        system = System(version)
         try:
             result = scenario(system, cases[:ADVERSE_CASES], normal)
         finally:
             system.close()
-        adverse.append(
+        results.append(
             {
                 "name": result.name,
                 "what_happens": result.what_happens,
@@ -73,6 +85,18 @@ def evaluate(split: str) -> tuple[dict[str, Any], float]:
                 "checks": result.checks,
             }
         )
+    return results
+
+
+def evaluate(split: str) -> tuple[dict[str, Any], float]:
+    cases, truths = load(split)
+    run = run_version(BASELINE, cases)
+    worker = f"Worker {BASELINE}"
+    systems: dict[str, list[Scored]] = {
+        "Everything to a human": join(cases, truths, everything_to_a_human(cases)),
+        "Score only": join(cases, truths, score_only(cases)),
+        worker: join(cases, truths, run.outcomes),
+    }
     report = {
         "split": split,
         "cases": len(cases),
@@ -82,10 +106,10 @@ def evaluate(split: str) -> tuple[dict[str, Any], float]:
         },
         "worker_by_kind": by_kind(systems[worker]),
         "cost_sensitivity": sensitivity(systems),
-        "rule_breaks": rule_breaks,
-        "adverse": adverse,
+        "rule_breaks": run.rule_breaks,
+        "adverse": run_adverse(BASELINE, cases, run.outcomes),
     }
-    return report, seconds
+    return report, run.seconds
 
 
 COLUMNS = {

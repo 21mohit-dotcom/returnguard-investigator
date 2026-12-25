@@ -20,10 +20,8 @@ class WorkerSettings(_Settings):
     worker_database_url: str = (
         "postgresql+psycopg://investigator_worker:worker-local@localhost:5433/investigator"
     )
-    worker_version: str = "rules-v1"
     # How many cases one Worker process investigates at the same time.
     worker_concurrency: int = 4
-    max_customer_reminders: int = 1
     # How often the Worker looks for overdue cases (cron, every minute by default).
     follow_up_cron: str = "* * * * *"
     # The read-only gateway to ReturnGuard and Fineract. Empty: investigate without them.
@@ -71,6 +69,8 @@ class ApiSettings(_Settings):
     reviewer_keys: dict[str, str] = {"local-reviewer-key": "local-reviewer"}
     # ReturnGuard calls 41 and above medium risk. Below it, the event is stored without a case.
     min_score_to_investigate: int = 41
+    # A challenger must have judged this many live cases in shadow before it can be promoted.
+    min_live_cases_to_promote: int = 20
 
 
 class OwnerSettings(_Settings):

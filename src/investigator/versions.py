@@ -1,0 +1,87 @@
+"""Every version of the Worker that exists.
+
+A version is the whole Worker, not only its judgement: which tools it reads with, how it weighs what
+it finds, and how patient it is with customers. What it is ALLOWED to do is not part of a version.
+Permissions live in policy.py and the database, and are the same for all of them.
+
+Which version is in force is not decided here. A human decides, and the database remembers.
+To add a version, add one entry to VERSIONS. Never edit one that has been in force: add a new one.
+"""
+
+import hashlib
+import inspect
+import json
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+
+from investigator import assessment, tools
+from investigator.assessment import Assessment, assess_with_rules
+from investigator.models import Evidence
+from investigator.patterns import assess_with_patterns
+from investigator.policy import Tier
+
+BASIC_READS = ("get_transaction", "get_customer_history", "find_linked_customers")
+
+
+@dataclass(frozen=True)
+class Version:
+    name: str
+    description: str
+    reads: tuple[str, ...]  # on top of these, every version asks the system a case came from
+    judge: Callable[[Sequence[Evidence]], Assessment]
+    max_customer_reminders: int = 1
+
+    def __post_init__(self) -> None:
+        for name in self.reads:
+            if name not in tools.TOOLS or tools.TOOLS[name].rule.tier is not Tier.READ:
+                raise ValueError(f"{self.name} may only list read tools, not '{name}'.")
+
+    @cached_property
+    def fingerprint(self) -> str:
+        """Changes when the code of this version is edited, so a test result cannot be reused for
+        something else. It covers the judgement and the read tools, not what all versions share."""
+        handlers = [tools.TOOLS[name].read for name in self.reads]
+        files = {inspect.getfile(self.judge), assessment.__file__}
+        limits = [tools.HISTORY_DAYS, tools.TRANSFER_LIMIT_INR, tools.NEWCOMER_DAYS]
+        parts = [
+            json.dumps([self.name, self.judge.__name__, self.max_customer_reminders, limits]),
+            *(inspect.getsource(handler) for handler in handlers if handler is not None),
+            *(Path(file).read_text(encoding="utf-8") for file in sorted(files)),
+        ]
+        return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Fixed when a round starts, so a promotion never changes a case halfway through.
+
+    It lives here and not in worker.py because it is saved in a checkpoint. A class defined in the
+    file a process was started from is saved under the name `__main__`, and a process started in
+    another way cannot read it back.
+    """
+
+    version: str
+    reads: list[str]
+    challenger: str | None
+    problem: str = ""
+
+
+VERSIONS: dict[str, Version] = {
+    version.name: version
+    for version in (
+        Version(
+            name="rules-v1",
+            description="Score, history and links. Every link counts the same.",
+            reads=BASIC_READS,
+            judge=assess_with_rules,
+        ),
+        Version(
+            name="rules-v2",
+            description="Also looks for split transfers and new rings; an address is a weak link.",
+            reads=(*BASIC_READS, "find_transfer_patterns"),
+            judge=assess_with_patterns,
+        ),
+    )
+}

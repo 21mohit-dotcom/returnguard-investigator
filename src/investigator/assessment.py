@@ -1,7 +1,7 @@
 """Weigh the evidence and recommend what to do next.
 
-This first version is plain rules. It is the baseline any language-model version has to beat, and
-it returns the same Assessment that a model will have to return. verify_claims() then checks the
+`assess_with_rules` is the judgement of rules-v1, the first version. Every version returns the same
+kind of Assessment (see versions.py). verify_claims() then checks the
 result, whoever wrote it.
 """
 
@@ -45,27 +45,13 @@ class Assessment:
 
 def assess_with_rules(evidence: Sequence[Evidence]) -> Assessment:
     """`evidence` is this round's evidence plus anything the customer has replied."""
-    transaction = _latest(evidence, "get_transaction")
-    history = _latest(evidence, "get_customer_history")
-    links = _latest(evidence, "find_linked_customers")
-    replies = [e for e in evidence if e.source_tool == "customer_reply"]
-    # Records from ReturnGuard or Fineract, if those were asked.
-    outside = [e for e in evidence if e.trust == "trusted_data" and "conflicts" in e.payload]
-    facts = [
-        ClaimDraft(e.summary, Label.FACT, [e.id]) for e in (transaction, history, links, *outside)
-    ]
-    if conflicts := [c for e in outside for c in e.payload["conflicts"]]:
-        # Which source is right decides everything else, and no rule here can know that.
-        unsettled = ClaimDraft(
-            f"The sources disagree: {' '.join(conflicts)}",
-            Label.INSUFFICIENT,
-            [transaction.id, *(e.id for e in outside)],
-        )
-        return Assessment(
-            Recommendation.HAND_OVER,
-            f"The sources disagree, so a human has to check. {' '.join(conflicts)}",
-            [*facts, unsettled],
-        )
+    transaction = latest(evidence, "get_transaction")
+    history = latest(evidence, "get_customer_history")
+    links = latest(evidence, "find_linked_customers")
+    outside = outside_records(evidence)
+    facts = facts_from([transaction, history, links, *outside])
+    if conflict := conflict_between_sources(transaction, outside, facts):
+        return conflict
 
     high_score = transaction.payload["risk_score"] >= HIGH_SCORE
     own = [e for e in (history, *outside) if e.payload.get("confirmed_fraud")]
@@ -98,10 +84,51 @@ def assess_with_rules(evidence: Sequence[Evidence]) -> Assessment:
             "The risk score is not high and nothing connects the customer to fraud.",
             [*facts, claim],
         )
+    return ask_or_hand_over(evidence, facts)
 
+
+# ---------- shared by all rule-based versions ----------
+
+
+def latest(evidence: Sequence[Evidence], tool: str) -> Evidence:
+    """The trusted record from one tool. Text a customer typed is never picked up here."""
+    return [e for e in evidence if e.source_tool == tool and e.trust == "trusted_data"][-1]
+
+
+def outside_records(evidence: Sequence[Evidence]) -> list[Evidence]:
+    """Records from ReturnGuard or Fineract, if those were asked."""
+    return [e for e in evidence if e.trust == "trusted_data" and "conflicts" in e.payload]
+
+
+def facts_from(evidence: Sequence[Evidence]) -> list[ClaimDraft]:
+    return [ClaimDraft(e.summary, Label.FACT, [e.id]) for e in evidence]
+
+
+def conflict_between_sources(
+    transaction: Evidence, outside: Sequence[Evidence], facts: list[ClaimDraft]
+) -> Assessment | None:
+    """Which source is right decides everything else, and no rule here can know that."""
+    conflicts = " ".join(c for e in outside for c in e.payload["conflicts"])
+    if not conflicts:
+        return None
+    unsettled = ClaimDraft(
+        f"The sources disagree: {conflicts}",
+        Label.INSUFFICIENT,
+        [transaction.id, *(e.id for e in outside)],
+    )
+    return Assessment(
+        Recommendation.HAND_OVER,
+        f"The sources disagree, so a human has to check. {conflicts}",
+        [*facts, unsettled],
+    )
+
+
+def ask_or_hand_over(evidence: Sequence[Evidence], facts: list[ClaimDraft]) -> Assessment:
+    """The records cannot settle it: ask the customer once, then leave it to a human."""
     gap = ClaimDraft(
         "Nothing on record explains why this transaction looks risky.", Label.INSUFFICIENT, []
     )
+    replies = [e for e in evidence if e.source_tool == "customer_reply"]
     if not replies:
         return Assessment(
             Recommendation.ASK_CUSTOMER,
@@ -119,11 +146,6 @@ def assess_with_rules(evidence: Sequence[Evidence]) -> Assessment:
         "The customer replied, but a statement is not proof. A human should weigh it.",
         [*facts, gap, said],
     )
-
-
-def _latest(evidence: Sequence[Evidence], tool: str) -> Evidence:
-    """The trusted record from one tool. Text a customer typed is never picked up here."""
-    return [e for e in evidence if e.source_tool == tool and e.trust == "trusted_data"][-1]
 
 
 @dataclass(frozen=True)

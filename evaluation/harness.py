@@ -34,7 +34,7 @@ from evaluation.generate import EvalCase, past_time  # noqa: E402
 from evaluation.scoring import Outcome  # noqa: E402
 from investigator import api  # noqa: E402
 from investigator.config import OwnerSettings  # noqa: E402
-from investigator.models import Case, EntityLink, Event  # noqa: E402
+from investigator.models import Case, EntityLink, Event, Release  # noqa: E402
 from investigator.setup_db import setup  # noqa: E402
 
 HEADERS = {"X-Event-Key": "local-event-key", "X-Reviewer-Key": "local-reviewer-key"}
@@ -42,7 +42,7 @@ WORKER = "investigator.worker"
 
 
 class System:
-    def __init__(self) -> None:
+    def __init__(self, version: str = "rules-v1", challenger: str | None = None) -> None:
         admin = sa.create_engine(
             _url("investigator", "investigator", "postgres"), isolation_level="AUTOCOMMIT"
         )
@@ -52,6 +52,16 @@ class System:
         admin.dispose()
         setup(OwnerSettings())
         self.owner = sa.create_engine(OwnerSettings().owner_database_url)
+        with self.owner.begin() as connection:
+            connection.execute(
+                sa.insert(Release).values(
+                    champion=version,
+                    challenger=challenger,
+                    kind="start",
+                    changed_by="harness",
+                    reason="The version under test",
+                )
+            )
         self.http = TestClient(api.app, headers=HEADERS)
         self.worker: subprocess.Popen[bytes] | None = None
 

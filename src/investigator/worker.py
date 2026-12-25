@@ -21,26 +21,28 @@ from sqlalchemy import insert, or_, select
 from sqlalchemy.orm import Session
 
 from investigator import sources
-from investigator.assessment import (
-    Assessment,
-    Recommendation,
-    assess_with_rules,
-    verify_claims,
+from investigator.assessment import Assessment, Recommendation, verify_claims
+from investigator.case_file import (
+    FOLLOW_UP,
+    Who,
+    current_limits,
+    current_release,
+    lock_case,
+    move,
+    record,
 )
-from investigator.case_file import FOLLOW_UP, Who, current_limits, lock_case, move, record
 from investigator.config import worker_settings
-from investigator.executor import Answer, ToolOutcome, call_tool
-from investigator.models import Case, Claim, Evidence
+from investigator.executor import Answer, ToolOutcome, call_tool, content_hash, look
+from investigator.models import Case, Claim, Evidence, Judgement
 from investigator.policy import Autonomy, Effect
 from investigator.queueing import APP_NAME, QUEUE, WORKFLOW, WORKFLOW_VERSION
 from investigator.sources import Lookup
 from investigator.states import Actor, CaseState
 from investigator.tools import remote_tools_for
+from investigator.versions import VERSIONS, Plan, Version
 
 log = logging.getLogger("investigator.worker")
 settings = worker_settings()
-ME = Who(Actor.WORKER, settings.worker_version)
-READ_PLAN = ("get_transaction", "get_customer_history", "find_linked_customers")
 GATEWAY_TRIES = 4
 
 # run_migrations=False: the Worker's database user may not create or alter tables.
@@ -54,23 +56,41 @@ def _session() -> Session:
 # ---------- steps ----------
 
 
+def _me(version: str) -> Who:
+    return Who(Actor.WORKER, version)
+
+
+def _champion() -> Who:
+    return _me(current_release(_session()).champion)
+
+
 @db.transaction
-def start(case_id: int, round_: int) -> list[str]:
-    """The read tools for this case, or nothing if there is no work left to do."""
-    case = lock_case(_session(), case_id)
+def start(case_id: int, round_: int) -> Plan | None:
+    """What this round will do, or None if there is no work left."""
+    session = _session()
+    case = lock_case(session, case_id)
     if case.round != round_ or case.state not in (CaseState.NEW, CaseState.INVESTIGATING):
-        return []  # a human has dealt with it since it was queued
+        return None  # a human has dealt with it since it was queued
+    release = current_release(session)
     if case.state == CaseState.NEW:
-        move(_session(), case, CaseState.INVESTIGATING, ME, "Picked up from the queue.")
+        me = _me(release.champion)
+        move(session, case, CaseState.INVESTIGATING, me, "Picked up from the queue.")
+    version = VERSIONS.get(release.champion)
+    if version is None:
+        problem = f"This Worker does not contain the version in force, {release.champion}."
+        return Plan(release.champion, [], None, problem)
+    if release.champion_fingerprint not in (None, version.fingerprint):
+        problem = f"{version.name} was changed after a human promoted it."
+        return Plan(version.name, [], None, problem)
     remote = remote_tools_for(case.source) if settings.gateway_url else []
-    return [*READ_PLAN, *remote]
+    return Plan(version.name, [*version.reads, *remote], release.challenger)
 
 
 @db.transaction
 def use_tool(
-    case_id: int, name: str, args: dict[str, Any], answer: Answer | None = None
+    case_id: int, version: str, name: str, args: dict[str, Any], answer: Answer | None = None
 ) -> ToolOutcome:
-    return call_tool(_session(), case_id, name, args, ME, answer)
+    return call_tool(_session(), case_id, name, args, _me(version), answer)
 
 
 class SourceUnavailableError(Exception):
@@ -97,19 +117,42 @@ def ask_gateway(lookup: Lookup) -> Answer:
     raise SourceUnavailableError(f"No answer from {lookup.path} after {GATEWAY_TRIES} tries.")
 
 
-@db.transaction
-def assess(case_id: int) -> Assessment:
-    session = _session()
-    case = lock_case(session, case_id)
-    evidence = session.scalars(
-        select(Evidence)
-        .where(
-            Evidence.case_id == case_id,
-            or_(Evidence.round == case.round, Evidence.source_tool == "customer_reply"),
+def _evidence(case: Case) -> list[Evidence]:
+    return list(
+        _session().scalars(
+            select(Evidence)
+            .where(
+                Evidence.case_id == case.id,
+                or_(Evidence.round == case.round, Evidence.source_tool == "customer_reply"),
+            )
+            .order_by(Evidence.id)
         )
-        .order_by(Evidence.id)
-    ).all()
-    result = assess_with_rules(evidence)
+    )
+
+
+def _save_judgement(
+    case: Case, role: str, version: Version, recommendation: str | None, detail: dict[str, Any]
+) -> None:
+    _session().execute(
+        insert(Judgement).values(
+            case_id=case.id,
+            round=case.round,
+            role=role,
+            version=version.name,
+            fingerprint=version.fingerprint,
+            recommendation=recommendation,
+            detail=detail,
+        )
+    )
+
+
+@db.transaction
+def assess(case_id: int, version_name: str) -> Assessment:
+    session = _session()
+    version = VERSIONS[version_name]
+    case = lock_case(session, case_id)
+    evidence = _evidence(case)
+    result = version.judge(evidence)
     verified = verify_claims(result.claims, evidence)
     for claim in verified.claims:
         session.execute(
@@ -127,8 +170,53 @@ def assess(case_id: int) -> Assessment:
         "claims": [{"label": c.label, "text": c.text} for c in verified.claims],
         "downgraded": verified.downgraded,
     }
-    record(session, case, ME, "assessment", detail)
+    record(session, case, _me(version_name), "assessment", detail)
+    _save_judgement(
+        case, "champion", version, result.recommendation, {"rationale": result.rationale}
+    )
     return result
+
+
+@db.transaction
+def shadow(case_id: int, version_name: str) -> None:
+    """Let the challenger judge the same case. Nothing it says reaches the case or the reviewer."""
+    session = _session()
+    version = VERSIONS[version_name]
+    case = lock_case(session, case_id)
+    evidence = _evidence(case)
+    have = {e.source_tool for e in evidence}
+    extra: list[Evidence] = []
+    for name in version.reads:
+        if name in have:
+            continue
+        for found in look(session, case, name):
+            # Never stored as evidence. A number below zero cannot be mistaken for a stored one.
+            extra.append(
+                Evidence(
+                    id=-1 - len(extra),
+                    source_tool=name,
+                    source_ref=found.source_ref,
+                    trust=found.trust,
+                    summary=found.summary,
+                    payload=found.payload,
+                    content_hash=content_hash(found.payload),
+                )
+            )
+    result = version.judge([*evidence, *extra])
+    detail = {
+        "rationale": result.rationale,
+        "extra_evidence": [
+            {"id": e.id, "tool": e.source_tool, "summary": e.summary} for e in extra
+        ],
+        "downgraded": verify_claims(result.claims, [*evidence, *extra]).downgraded,
+    }
+    _save_judgement(case, "challenger", version, result.recommendation, detail)
+
+
+@db.transaction
+def shadow_failed(case_id: int, version_name: str, error: str) -> None:
+    case = lock_case(_session(), case_id)
+    _save_judgement(case, "challenger", VERSIONS[version_name], None, {"error": error})
 
 
 @db.transaction
@@ -139,12 +227,12 @@ def may_clear_alone(case_id: int) -> bool:
 
 
 @db.transaction
-def hand_over(case_id: int, reason: str, kind: str) -> None:
+def hand_over(case_id: int, version: str, reason: str, kind: str) -> None:
     session = _session()
     case = lock_case(session, case_id)
-    record(session, case, ME, kind, {"reason": reason})
+    record(session, case, _me(version), kind, {"reason": reason})
     if case.state == CaseState.INVESTIGATING:
-        move(session, case, CaseState.NEEDS_HUMAN, ME, reason)
+        move(session, case, CaseState.NEEDS_HUMAN, _me(version), reason)
 
 
 # ---------- the investigation ----------
@@ -153,35 +241,51 @@ def hand_over(case_id: int, reason: str, kind: str) -> None:
 @DBOS.workflow(name=WORKFLOW)
 def investigate(case_id: int, round_: int) -> str:
     plan = start(case_id, round_)
-    if not plan:
+    if plan is None:
         return "skipped"
+    version = plan.version
+    if plan.problem:
+        hand_over(case_id, version, plan.problem, "stopped")
+        return "stopped"
     try:
-        for name in plan:
-            read = use_tool(case_id, name, {})
+        for name in plan.reads:
+            read = use_tool(case_id, version, name, {})
             if read.lookup is not None:
-                read = use_tool(case_id, name, {}, ask_gateway(read.lookup))
+                read = use_tool(case_id, version, name, {}, ask_gateway(read.lookup))
             if read.effect is Effect.DENY:
-                hand_over(case_id, read.reason, "stopped")
+                hand_over(case_id, version, read.reason, "stopped")
                 return "stopped"
-        result = assess(case_id)
+        result = assess(case_id, version)
+        if plan.challenger in VERSIONS:
+            _run_shadow(case_id, plan.challenger)
         tool, args = _next_action(case_id, result)
         if tool is None:
-            hand_over(case_id, result.rationale, "handed_over")
+            hand_over(case_id, version, result.rationale, "handed_over")
             return "handed_over"
-        outcome = use_tool(case_id, tool, args)
+        outcome = use_tool(case_id, version, tool, args)
         if outcome.effect is Effect.DENY:
-            hand_over(case_id, f"{result.rationale} ({outcome.reason})", "stopped")
+            hand_over(case_id, version, f"{result.rationale} ({outcome.reason})", "stopped")
             return "stopped"
         return str(outcome.effect)
     except SourceUnavailableError as error:
         # Deciding without the record would look the same as deciding with it, so do not decide.
-        hand_over(case_id, str(error), "failure")
+        hand_over(case_id, version, str(error), "failure")
         return "failed"
     except Exception as error:
         # Never leave a case half done: a failure becomes work for a human, with the reason.
         log.exception("Investigation of case %s failed", case_id)
-        hand_over(case_id, f"The Worker failed: {type(error).__name__}: {error}", "failure")
+        reason = f"The Worker failed: {type(error).__name__}: {error}"
+        hand_over(case_id, version, reason, "failure")
         return "failed"
+
+
+def _run_shadow(case_id: int, challenger: str) -> None:
+    try:
+        shadow(case_id, challenger)
+    except Exception as error:
+        # A broken challenger is a result for the comparison, and no concern of this case.
+        log.warning("%s failed in shadow on case %s: %s", challenger, case_id, error)
+        shadow_failed(case_id, challenger, f"{type(error).__name__}: {error}")
 
 
 def _next_action(case_id: int, result: Assessment) -> tuple[str | None, dict[str, Any]]:
@@ -220,20 +324,21 @@ def chase(case_id: int, now: datetime) -> None:
     case = lock_case(session, case_id)
     if case.follow_up_at is None or case.follow_up_at > now:
         return  # someone answered in the meantime
+    me = _champion()
+    version = VERSIONS.get(me.name)
+    reminders = version.max_customer_reminders if version else 0
     if case.state == CaseState.INVESTIGATING:
-        move(session, case, CaseState.NEEDS_HUMAN, ME, "The investigation stalled.")
+        move(session, case, CaseState.NEEDS_HUMAN, me, "The investigation stalled.")
         return
-    if case.state == CaseState.AWAITING_INFO and (
-        case.reminders_sent >= settings.max_customer_reminders
-    ):
-        move(session, case, CaseState.NEEDS_HUMAN, ME, "The customer did not reply.")
+    if case.state == CaseState.AWAITING_INFO and (case.reminders_sent >= reminders):
+        move(session, case, CaseState.NEEDS_HUMAN, me, "The customer did not reply.")
         return
     waiting_for = "customer" if case.state == CaseState.AWAITING_INFO else "reviewer"
     case.reminders_sent += 1
     case.follow_up_at = now + FOLLOW_UP[CaseState(case.state)]
     session.flush()
     detail = {"waiting_for": waiting_for, "number": case.reminders_sent}
-    record(session, case, ME, "reminder", detail)
+    record(session, case, me, "reminder", detail)
 
 
 @DBOS.workflow(name="follow_up")
@@ -253,7 +358,7 @@ def follow_up(now: datetime, _context: Any) -> None:
 def note_restart(case_id: int) -> None:
     session = _session()
     detail = {"reason": "The last Worker process stopped in the middle of this case."}
-    record(session, lock_case(session, case_id), ME, "resumed", detail)
+    record(session, lock_case(session, case_id), _champion(), "resumed", detail)
 
 
 def _note_interrupted_cases() -> None:
@@ -297,7 +402,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     launch()
-    log.info("Worker %s is ready.", settings.worker_version)
+    log.info("The Worker is ready. Versions it contains: %s.", ", ".join(VERSIONS))
     stop.wait()
     DBOS.destroy()
 
