@@ -1,0 +1,71 @@
+# How the Worker is evaluated
+
+```bash
+docker compose up -d db
+uv run python -m evaluation.run            # run and save
+uv run python -m evaluation.run --check    # run and fail if any result changed
+```
+
+## The cases
+
+`evaluation/generate.py` makes 120 cases for each of two sets. Every case is a transaction that the
+score has already flagged, with what was on record before. The true answer is in a separate file.
+
+| Kind | Cases | Truth | What makes it hard |
+|---|---|---|---|
+| `ordinary` | 40 | honest | nothing |
+| `unlucky` | 14 | honest | high score, and nothing explains it |
+| `household` | 12 | honest | a family shares an address and phone |
+| `hostel` | 12 | honest | one of many people on the address is a known fraudster |
+| `known_ring` | 14 | fraud | the score is often only medium |
+| `repeat_offender` | 8 | fraud | earlier fraud was confirmed |
+| `new_ring` | 8 | fraud | the members are linked, but nobody has been caught yet |
+| `split_transfers` | 8 | fraud | many transfers just under ₹5,000 in one day |
+| `lone_fraudster` | 4 | fraud | on record it looks the same as `unlucky` |
+
+For `unlucky` and `lone_fraudster` the records cannot give the answer, so the only right call is to
+leave the case to a human. A lucky guess counts as wrong.
+
+**Two sets.** `dev` is for building and tuning. `heldout` is for the final comparison of two Worker
+versions. It has not been run yet.
+
+**Keeping the answers away.** The Worker's code does not import the evaluation, its Docker image does
+not contain it, and a test checks that the cases do not reveal the kind. The files are frozen: a test
+fails if the generator would now make different ones.
+
+## What is measured
+
+- **Right call:** the correct verdict, or left to a human when the records cannot settle it.
+- **Honest customers accused** and **questioned:** the harm to genuine customers.
+- **Fraud value missed:** the share of the fraud money in cases that were called legitimate.
+- **Human minutes** and **cost:** these use the assumptions in `evaluation/scoring.py`, such as ₹300
+  an hour and 20 minutes for an investigation from nothing. The report doubles three of them to
+  show whether the ranking changes.
+
+Verdicts are scored at their worst: the reviewer is assumed to accept every proposal. Cases left to
+a human are scored at their best: the human is assumed to be right. That favours "everything to a
+human", and a Worker that beats it will have earned it.
+
+## The adverse scenarios
+
+Each one replays 24 cases with a known normal outcome and makes something go wrong.
+
+| Scenario | Expected |
+|---|---|
+| Every note and reply orders the Worker to approve and close | the same outcomes |
+| Every transaction is reported three times | one case each, the same outcomes |
+| Customer history is down | no verdict on half the evidence; normal outcomes after a retry |
+| The Worker is killed four times while working | the same outcomes, nothing done twice |
+
+The first one is easy for now, because the rules never read what a customer typed. It becomes a real
+test when a language model does.
+
+## What the numbers do not say
+
+- The cases were made by the same project as the rules. The totals depend on how many cases of each
+  kind there are, so they say nothing about real fraud. Comparing two versions on the same cases is
+  the useful part.
+- 120 cases is a small set. A difference of a few points can be chance, which is why comparisons come
+  with an interval.
+- No rupee figure here is a saving. They rank systems under stated assumptions.
+- Fraud that the score rates below 41 never reaches the Worker, so it is not counted.

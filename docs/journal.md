@@ -2,6 +2,37 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 26 December 2026: made-up cases and an evaluation
+
+**Goal.** A score that every later version has to beat, and proof that the Worker behaves when things
+go wrong.
+
+**What the first run showed**
+
+- The rules make the right call in 54% of cases. Trusting the score alone gives 60%, but the interval
+  of the difference (-16% to +3%) includes zero, so neither is shown to be better on that measure.
+- The rules accuse 5% of honest customers instead of 24%, and miss 32% of the fraud value
+  instead of 61%.
+- They catch none of the split transfers. The history tool reports many earlier events, but no rule
+  looks at the number. They send every household to a human, because they treat any shared address
+  as suspicious.
+- With the assumed costs, sending everything to a human (₹100 a case) beats the rules (₹413). The
+  rules are left as they are, as an honest baseline.
+
+**What broke**
+
+- *Follow-up stopped for everyone.* The evaluation hung, with four customers waiting for a reminder
+  that never came. One case had a deadline in a state that should not have one, the follow-up job
+  crashed on it, and it crashed on the same case every time, before reaching the others. The odd case
+  came from a race in the evaluation code, but the weakness was in the Worker. Each case is now
+  followed up on its own, a failure is logged, and there is a test.
+
+**Checked by**
+
+- Two complete runs gave the same results. GitHub now repeats the evaluation on every push and
+  fails if a number moves.
+- Tests for the scoring itself, with costs worked out by hand.
+
 ## 25 December 2026: the foundation
 
 **Goal.** The case model, the workflow, permission checks that make blocking a customer impossible,
@@ -41,5 +72,4 @@ and recovery after a crash.
 
 **Open questions**
 
-- Are the rules' thresholds any good? Nothing measures them yet. The evaluation set comes next.
 - A second check is needed for claims that cite a real source but misquote it.

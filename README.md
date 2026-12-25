@@ -7,9 +7,10 @@ every decision that affects a customer.
 It takes over where [ReturnGuard](https://github.com/21mohit-dotcom/Return_risk_Analyser) stops:
 ReturnGuard gives a transaction a risk score, and this Worker finds out what is behind the score.
 
-> **Status: foundation.** The case workflow, permission checks, evidence rules, approvals,
-> follow-up and crash recovery work and are tested. The judgement itself is still a set of simple
-> rules, which will be the baseline for a language-model version. See [what comes next](#what-comes-next).
+> **Status: foundation and evaluation.** The case workflow, permission checks, evidence rules,
+> approvals, follow-up and crash recovery work and are tested. The judgement itself is still a set of
+> simple rules, and the evaluation shows that they are not good enough yet. They are the baseline
+> for a language-model version. See [what comes next](#what-comes-next).
 
 ## What the Worker can never do
 
@@ -56,6 +57,27 @@ uv run pytest
 
 The tests use their own database, `investigator_test`. They include killing a real Worker process
 before and after each of its seven commits, and checking that nothing is lost or repeated.
+
+## How good is it?
+
+```bash
+uv run python -m evaluation.run
+```
+
+This runs the real Worker on 120 made-up cases, compares it with two simple alternatives, and then
+makes things go wrong. It takes about two minutes.
+
+|  | Everything to a human | Score only | Worker, simple rules |
+|---|---|---|---|
+| Right call | 15% | 60% | 54% |
+| Honest customers accused | 0% | 24% | 5% |
+| Fraud value missed | 0% | 61% | 32% |
+| Human minutes per case (assumed) | 20.0 | 3.0 | 6.6 |
+
+The simple rules accuse far fewer honest customers than the score alone and miss about half as much
+fraud, but they miss too much to be trusted. They passed all four adverse scenarios: manipulative
+text, repeated events, a tool outage and repeated crashes.
+[Full results](evaluation/results/dev.md) · [What they mean](docs/evaluation.md)
 
 ## How a case moves
 
@@ -105,7 +127,9 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 | `api.py` | HTTP endpoints |
 | `models.py` | database tables |
 
-More: [architecture](docs/architecture.md) · [decisions](docs/adr) · [journal](docs/journal.md)
+`evaluation/` holds the made-up cases, their true answers and the scoring. The Worker never sees it.
+
+More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [decisions](docs/adr) · [journal](docs/journal.md)
 
 ## Limits of this version
 
@@ -117,8 +141,7 @@ More: [architecture](docs/architecture.md) · [decisions](docs/adr) · [journal]
 
 ## What comes next
 
-1. A synthetic data generator with hidden answers, and an evaluation that scores the rules.
-2. ReturnGuard's scoring API and Apache Fineract as read-only sources of evidence.
-3. A language-model investigator that has to beat the rules.
-4. Comparing whole Worker versions, champion against challenger, with a human approving promotion.
-5. Search over past cases, and quality checks that let the Worker earn level 3.
+1. ReturnGuard's scoring API and Apache Fineract as read-only sources of evidence.
+2. A language-model investigator that has to beat the rules.
+3. Comparing whole Worker versions, champion against challenger, with a human approving promotion.
+4. Search over past cases, and quality checks that let the Worker earn level 3.

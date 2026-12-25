@@ -41,6 +41,8 @@ jobs:
           INVESTIGATOR_OWNER_DATABASE_URL: postgresql+psycopg://investigator:investigator@localhost:5433/investigator
         run: uv run alembic check && uv run alembic downgrade base && uv run alembic upgrade head
       - run: uv run pytest --cov --cov-report=term-missing --cov-fail-under=85
+      - name: The evaluation gives the committed results
+        run: uv run python -m evaluation.run --check
 
   compose:
     name: The README quickstart works

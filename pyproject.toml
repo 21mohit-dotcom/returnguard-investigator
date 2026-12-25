@@ -35,12 +35,13 @@ select = ["E", "W", "F", "I", "B", "UP", "N", "SIM", "S", "RUF"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S603", "S608"]
 "migrations/**" = ["S608"]
+"evaluation/**" = ["S608"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["src", "tests", "scripts"]
+files = ["src", "tests", "scripts", "evaluation"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
