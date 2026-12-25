@@ -240,3 +240,22 @@ def test_a_stalled_investigation_is_handed_over(api: Api, worker: Any, clean: sa
         connection.execute(sa.text("UPDATE cases SET state = 'investigating'"))
     worker.follow_up(datetime.now(UTC) + timedelta(days=3), None)
     assert api.file(case_id)["case"]["needs_human_reason"] == "The investigation stalled."
+
+
+def test_one_bad_case_does_not_stop_the_follow_up_of_others(
+    api: Api, worker: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bad, good = api.send(risk_score=50), api.send(risk_score=50)
+    for case_id in (bad, good):
+        api.wait_for(case_id, "awaiting_approval")
+    real = worker.chase
+
+    def chase(case_id: int, now: datetime) -> None:
+        if case_id == bad:
+            raise KeyError("something odd about this case")
+        real(case_id, now)
+
+    monkeypatch.setattr(worker, "chase", chase)
+    worker.follow_up(datetime.now(UTC) + timedelta(days=3), None)
+    assert "reminder" not in kinds(api.file(bad))
+    assert "reminder" in kinds(api.file(good))

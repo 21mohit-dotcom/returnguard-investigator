@@ -166,7 +166,9 @@ def _next_action(case_id: int, result: Assessment) -> tuple[str | None, dict[str
 def overdue_cases(now: datetime) -> list[int]:
     return list(
         _session().scalars(
-            select(Case.id).where(Case.follow_up_at <= now).order_by(Case.follow_up_at)
+            select(Case.id)
+            .where(Case.state.in_(FOLLOW_UP), Case.follow_up_at <= now)
+            .order_by(Case.follow_up_at)
         )
     )
 
@@ -196,7 +198,11 @@ def chase(case_id: int, now: datetime) -> None:
 @DBOS.workflow(name="follow_up")
 def follow_up(now: datetime, _context: Any) -> None:
     for case_id in overdue_cases(now):
-        chase(case_id, now)
+        try:
+            chase(case_id, now)
+        except Exception:
+            # One bad case must not stop the follow-up of all the others.
+            log.exception("Following up on case %s failed", case_id)
 
 
 # ---------- the process ----------
