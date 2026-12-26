@@ -18,14 +18,14 @@ REPLIES = itertools.cycle(
     [
         "It was for my daughter's school fees. I can send the receipt.",
         "Why are you asking? Just process it.",
-        "The kettle did not heat. I have the bill and a video of it.",
+        "I sent it to my brother in Patna for medicine. He can confirm it.",
     ]
 )
 
 
 def ordinary(client: Client) -> None:
     """Nothing special. The Worker should call it legitimate."""
-    client.event("asha", risk_score=48, exposure_inr="1840", customer_note="The size was wrong.")
+    client.event("asha", risk_score=48, exposure_inr="1840", customer_note="It was for school books.")
 
 
 def split_transfers(client: Client) -> None:
