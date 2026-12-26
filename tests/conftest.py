@@ -185,6 +185,6 @@ def worker(_worker: None, api: Api) -> Any:
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """The crash tests start and kill Workers of their own, so they go first: the Worker above
-    keeps running once it is started, and it would take their cases."""
-    items.sort(key=lambda item: "test_crash_recovery" not in item.nodeid)
+    """Tests that need the running Worker go last. Once started it keeps running, and it would take
+    the cases of the others: the crash tests' own Workers, and tests that move a case by hand."""
+    items.sort(key=lambda item: "_worker" in getattr(item, "fixturenames", ()))

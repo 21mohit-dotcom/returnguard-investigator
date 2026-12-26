@@ -3,7 +3,7 @@
   "cases": 120,
   "champion": {
     "version": "rules-v2",
-    "fingerprint": "c60f010a63f4363b",
+    "fingerprint": "2c177dfbb9025c8d",
     "right": 0.6167,
     "honest_accused": 0.175,
     "honest_asked": 0.35,
@@ -13,7 +13,7 @@
   },
   "challenger": {
     "version": "rings-v1",
-    "fingerprint": "5565c77c5a337b96",
+    "fingerprint": "979196c888b8b38a",
     "right": 0.7417,
     "honest_accused": 0.05,
     "honest_asked": 0.3625,

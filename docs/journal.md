@@ -2,6 +2,26 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 26 December 2026: the first run on another computer
+
+**Goal.** Run everything with Docker on a Windows laptop and work through the live cases on the dashboard.
+
+**What it showed**
+
+- *A case contradicted itself.* The facts gave a reason for the risk score, and further down it said that nothing
+  on record explains the risk. The sentence now says what is really missing: "The records do not show whether
+  this is fraud or has an innocent explanation."
+- *A made-up customer explained a money transfer with a broken kettle.* The demo's answers now fit.
+
+- *GitHub failed twice, and neither time because of the Worker.* Once a line was too long, and the local check had
+  said so before the push. Once the tests shared a database with a Worker that was still running from an earlier
+  test; it locked a table, and in a local run it also took another test's case. Tests that need the running Worker
+  now go last, and `scripts/check.sh` runs GitHub's checks before a push.
+
+**The comparisons were run again for this, also the held-out ones.** The sentence is in a file that all versions
+share, so every fingerprint changed, and a saved report counts only for the code it measured. Nothing was tuned
+and no decision changed: in all six reports only the fingerprints differ. The old reports are in the git history.
+
 ## 26 December 2026: links over several steps
 
 **Goal.** Find rings whose members do not share anything with a caught fraudster directly.

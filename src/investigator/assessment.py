@@ -143,7 +143,9 @@ def conflict_between_sources(
 def ask_or_hand_over(evidence: Sequence[Item], facts: list[ClaimDraft]) -> Assessment:
     """The records cannot settle it: ask the customer once, then leave it to a human."""
     gap = ClaimDraft(
-        "Nothing on record explains why this transaction looks risky.", Label.INSUFFICIENT, []
+        "The records do not show whether this is fraud or has an innocent explanation.",
+        Label.INSUFFICIENT,
+        [],
     )
     replies = [e for e in evidence if e.source_tool == "customer_reply"]
     if not replies:

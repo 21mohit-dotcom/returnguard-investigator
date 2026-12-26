@@ -25,7 +25,9 @@ REPLIES = itertools.cycle(
 
 def ordinary(client: Client) -> None:
     """Nothing special. The Worker should call it legitimate."""
-    client.event("asha", risk_score=48, exposure_inr="1840", customer_note="It was for school books.")
+    client.event(
+        "asha", risk_score=48, exposure_inr="1840", customer_note="It was for school books."
+    )
 
 
 def split_transfers(client: Client) -> None:

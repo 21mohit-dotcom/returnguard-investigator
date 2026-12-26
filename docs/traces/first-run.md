@@ -1,6 +1,7 @@
 # Execution traces
 
-Real output from the system, on made-up data. The first three come from `scripts/demo.py`.
+Real output from the system, on made-up data. One sentence, "Nothing on record explains why
+this transaction looks risky", has been [reworded](../journal.md) since. The first three come from `scripts/demo.py`.
 
 ```text
 === 1. A fraud ring ===

@@ -3,7 +3,7 @@
   "cases": 120,
   "champion": {
     "version": "rules-v1",
-    "fingerprint": "e9bef54c31a1fbf6",
+    "fingerprint": "34a8ef2bd174290a",
     "right": 0.5417,
     "honest_accused": 0.0513,
     "honest_asked": 0.4359,
@@ -13,7 +13,7 @@
   },
   "challenger": {
     "version": "rules-v2",
-    "fingerprint": "c60f010a63f4363b",
+    "fingerprint": "2c177dfbb9025c8d",
     "right": 0.8417,
     "honest_accused": 0.0,
     "honest_asked": 0.3205,
