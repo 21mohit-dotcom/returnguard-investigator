@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 import investigator
-from evaluation.generate import MIX, PAST, SEEDS, EvalCase, Truth, build, files
+from evaluation.generate import MIX, MIX_LINKS, PAST, SEEDS, EvalCase, Truth, build, files
 from evaluation.scoring import ASSUMPTIONS, Outcome, Scored, difference, join, summarise
 
 
@@ -20,7 +20,7 @@ def test_the_cases_given_to_the_worker_do_not_reveal_the_answer(split: str) -> N
     cases, truths = build(split)
     assert {c.key for c in cases} == {t.key for t in truths}
     text = files(split)[next(p for p in files(split) if ".cases." in p.name)]
-    for word in ["is_fraud", "needs_human", *(builder.__name__ for builder, *_ in MIX)]:
+    for word in ["is_fraud", "needs_human", *(builder.__name__ for builder, *_ in MIX + MIX_LINKS)]:
         assert word not in text
 
 

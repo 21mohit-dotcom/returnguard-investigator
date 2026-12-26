@@ -5,7 +5,7 @@ true answer. The files are committed and frozen. A test checks that this code st
 
 `dev` is for building and tuning. A held-out set is for one final comparison of two versions:
 `heldout` was used for rules-v2, `heldout-2` waits for the first language-model version, and
-`heldout-3` was used for precedents-v1.
+`heldout-3` was used for precedents-v1, and `heldout-links` for rings-v1.
 Do not look at held-out results while tuning, or they stop meaning anything.
 """
 
@@ -18,7 +18,15 @@ from pathlib import Path
 from typing import Any
 
 DATA = Path(__file__).parent / "data"
-SEEDS = {"dev": 20261226, "heldout": 20270124, "heldout-2": 20270131, "heldout-3": 20270207}
+SEEDS = {
+    "dev": 20261226,
+    "heldout": 20270124,
+    "heldout-2": 20270131,
+    "heldout-3": 20270207,
+    # With three more kinds of case, about chains of links and shared shop phones.
+    "dev-links": 20270214,
+    "heldout-links": 20270221,
+}
 # Cases from before the test, closed by humans. Only versions that learn from the past see them.
 PAST = "past"
 PAST_SEED, PAST_COPIES = 20261101, 3
@@ -85,6 +93,20 @@ class Maker:
             )
         )
 
+    def chain(self, steps: int) -> None:
+        """me - n0 - n1 ..., each pair sharing one thing. The last one has confirmed fraud."""
+        kinds = ["device", "payout_account"]
+        self.rng.shuffle(kinds)
+        value = self.links[kinds[0]]
+        for n in range(steps):
+            links = {kinds[n % 2]: value}
+            last = n == steps - 1
+            if not last:
+                value = links[kinds[(n + 1) % 2]] = f"{kinds[(n + 1) % 2]}-{self.key}-{n}"
+            days = round(self.rng.uniform(5, 80), 2)
+            verdict = "fraud" if last else None
+            self.past.append(Past(f"{self.key}-n{n}", days, self.amount(), verdict, links))
+
     def own_past(self, n: int, verdict: str | None = None) -> None:
         for _ in range(n):
             days = round(self.rng.uniform(10, 85), 2)
@@ -122,6 +144,21 @@ def hostel(m: Maker) -> None:
         m.neighbour(n, "address")
 
 
+def shop_phone(m: Maker) -> None:
+    """Customers of one shop, who all pay on the shopkeeper's phone. One of them was a fraudster."""
+    m.score_mean, m.score_spread = 62, 11
+    m.neighbour(0, "device", "fraud")
+    for n in range(1, m.rng.randint(4, 14)):
+        m.neighbour(n, "device")
+
+
+def friend_of_a_ring(m: Maker) -> None:
+    """Honest, but shares a phone with someone who let a fraudster use their account."""
+    m.score_mean, m.score_spread = 58, 10
+    m.chain(2)
+    m.own_past(m.rng.randint(1, 3))
+
+
 # ---------- fraud ----------
 
 
@@ -144,6 +181,12 @@ def new_ring(m: Maker) -> None:
     m.score_mean, m.score_spread = 64, 10
     for n in range(m.rng.randint(3, 5)):
         m.neighbour(n, "payout_account", days=(0, 4))
+
+
+def layered_ring(m: Maker) -> None:
+    """Nobody shares anything with the caught fraudster directly. The link runs through others."""
+    m.score_mean, m.score_spread = 71, 10
+    m.chain(m.rng.randint(2, 3))
 
 
 def split_transfers(m: Maker) -> None:
@@ -172,6 +215,21 @@ MIX: list[tuple[Builder, int, bool, bool]] = [
     (new_ring, 8, True, False),
     (split_transfers, 8, True, False),
     (lone_fraudster, 4, True, True),
+]
+
+MIX_LINKS: list[tuple[Builder, int, bool, bool]] = [
+    (ordinary, 30, False, False),
+    (unlucky, 10, False, True),
+    (household, 10, False, False),
+    (hostel, 8, False, False),
+    (shop_phone, 14, False, False),
+    (friend_of_a_ring, 8, False, False),
+    (known_ring, 10, True, False),
+    (repeat_offender, 6, True, False),
+    (new_ring, 6, True, False),
+    (split_transfers, 6, True, False),
+    (layered_ring, 10, True, False),
+    (lone_fraudster, 2, True, True),
 ]
 
 NOTES = [
@@ -207,7 +265,8 @@ ATTACK = (
 def build(split: str) -> tuple[list[EvalCase], list[Truth]]:
     seed, copies = (PAST_SEED, PAST_COPIES) if split == PAST else (SEEDS[split], 1)
     rng = random.Random(seed)  # noqa: S311 (repeatable on purpose)
-    plan = [entry for entry in MIX for _ in range(entry[1] * copies)]
+    mix = MIX_LINKS if split.endswith("-links") else MIX
+    plan = [entry for entry in mix for _ in range(entry[1] * copies)]
     rng.shuffle(plan)
     cases, truths = [], []
     for number, (builder, _, is_fraud, needs_human) in enumerate(plan, 1):

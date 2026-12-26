@@ -1,0 +1,98 @@
+{
+  "case_set": "dev-links",
+  "cases": 120,
+  "champion": {
+    "version": "rules-v2",
+    "fingerprint": "c60f010a63f4363b",
+    "right": 0.6167,
+    "honest_accused": 0.175,
+    "honest_asked": 0.35,
+    "fraud_value_missed": 0.0,
+    "human_minutes_per_case": 5.67,
+    "cost_inr_per_case": 91.33
+  },
+  "challenger": {
+    "version": "rings-v1",
+    "fingerprint": "5565c77c5a337b96",
+    "right": 0.7417,
+    "honest_accused": 0.05,
+    "honest_asked": 0.3625,
+    "fraud_value_missed": 0.0,
+    "human_minutes_per_case": 5.33,
+    "cost_inr_per_case": 48.17
+  },
+  "right_gain": {
+    "mean": 0.125,
+    "low": 0.067,
+    "high": 0.183
+  },
+  "kinds": {
+    "friend_of_a_ring": {
+      "cases": 8,
+      "champion_right": 0,
+      "challenger_right": 0
+    },
+    "hostel": {
+      "cases": 8,
+      "champion_right": 4,
+      "challenger_right": 4
+    },
+    "household": {
+      "cases": 10,
+      "champion_right": 2,
+      "challenger_right": 2
+    },
+    "known_ring": {
+      "cases": 10,
+      "champion_right": 10,
+      "challenger_right": 10
+    },
+    "layered_ring": {
+      "cases": 10,
+      "champion_right": 0,
+      "challenger_right": 6
+    },
+    "lone_fraudster": {
+      "cases": 2,
+      "champion_right": 2,
+      "challenger_right": 2
+    },
+    "new_ring": {
+      "cases": 6,
+      "champion_right": 6,
+      "challenger_right": 6
+    },
+    "ordinary": {
+      "cases": 30,
+      "champion_right": 30,
+      "challenger_right": 30
+    },
+    "repeat_offender": {
+      "cases": 6,
+      "champion_right": 6,
+      "challenger_right": 6
+    },
+    "shop_phone": {
+      "cases": 14,
+      "champion_right": 0,
+      "challenger_right": 9
+    },
+    "split_transfers": {
+      "cases": 6,
+      "champion_right": 6,
+      "challenger_right": 6
+    },
+    "unlucky": {
+      "cases": 10,
+      "champion_right": 8,
+      "challenger_right": 8
+    }
+  },
+  "rules_broken": 0,
+  "adverse": {
+    "Manipulative text": true,
+    "Repeated events": true,
+    "Tool outage": true,
+    "Repeated crashes": true
+  }
+}

@@ -155,7 +155,7 @@ def main() -> None:
         saved = Report.model_validate_json(path.read_text(encoding="utf-8"))
         submit(saved, options.submit, options.reviewer_key)
         return
-    if options.cases and options.split != "dev":
+    if options.cases and not options.split.startswith("dev"):
         parser.error("Trying things out is for the dev cases. A held-out set is run once, whole.")
     if options.check:
         os.environ["INVESTIGATOR_LLM_ONLY_SAVED"] = "true"

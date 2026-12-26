@@ -23,7 +23,7 @@ anywhere. Five layers stop it from doing more:
 
 | Layer | What it does | Where |
 |---|---|---|
-| No such tool | The Worker has eleven tools. None can do these things, and registering one with a reserved name raises an error. | `tools.py` |
+| No such tool | The Worker has twelve tools. None can do these things, and registering one with a reserved name raises an error. | `tools.py` |
 | Policy check | Runs before every tool call. Anything not explicitly allowed is denied and written to the trace. | `policy.py` |
 | Database rights | The Worker's database user has no right to write a decision, change the limits, choose its version, or edit history. | `migrations/versions/0002_guardrails.py` |
 | No way out | The Worker's container has a network that only leads to the database and the gateway. `scripts/check_network.py` tries it. | `docker-compose.yml` |
@@ -204,6 +204,7 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 | `versions.py`, `patterns.py` | every version of the Worker, and the judgement of the second one |
 | `llm.py` | asks a language model, saves answers, respects free limits |
 | `model_judge.py`, `prompts/` | what a model gets to see, and what its answer may lead to |
+| `rings.py` | the version that follows links over several steps |
 | `precedents.py` | similar past cases, and the version that learns from them |
 | `autonomy.py` | earning level 3, quality checks, and losing it again |
 | `release.py` | shadow record, gates, promotion and going back |

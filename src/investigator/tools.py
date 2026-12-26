@@ -13,7 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on, insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from investigator.models import Case, CaseVector, EntityLink, Event
 from investigator.policy import RESERVED_FOR_HUMANS, Autonomy, Tier, ToolRule
@@ -24,6 +24,8 @@ from investigator.states import CaseState
 HISTORY_DAYS = 90
 TRANSFER_LIMIT_INR = 5000  # a common limit for one assisted cash transfer
 NEWCOMER_DAYS = 7
+CHAIN_STEPS = 3  # further away, almost everyone is connected to everyone
+CROWD = 5  # a device with more customers than this belongs to a counter, not to a person
 Trust = Literal["trusted_data", "untrusted_text"]
 
 
@@ -247,6 +249,77 @@ def _find_transfer_patterns(session: Session, case: Case) -> list[Found]:
     ]
 
 
+def _follow_links(session: Session, case: Case) -> list[Found]:
+    """Who is connected over several steps, nearest first, until someone with confirmed fraud.
+
+    Addresses are left out: a street would connect everybody. So are devices with a crowd on them.
+    """
+    came_from: dict[str, tuple[str, str]] = {}  # customer -> who led to them, and through what
+    close: dict[str, list[str]] = {}
+    edge, seen = [case.customer_id], {case.customer_id}
+    fraudster = None
+    for step in range(1, CHAIN_STEPS + 1):
+        found = [n for n in _neighbours(session, edge) if n[2] not in seen]
+        for owner, link_type, customer_id in found:
+            if step == 1 and customer_id not in close.setdefault(link_type, []):
+                close[link_type].append(customer_id)
+            came_from.setdefault(customer_id, (owner, link_type))
+        edge = sorted({customer_id for _, _, customer_id in found})
+        seen.update(edge)
+        if confirmed := _confirmed_fraud_customers(session, edge):
+            fraudster = confirmed[0]
+            break
+    chain: list[dict[str, str]] = []
+    at = fraudster
+    while at in came_from:
+        owner, link_type = came_from[at]
+        chain.insert(0, {"through": link_type, "customer": at})
+        at = owner
+    path = " → ".join(f"{c['through'].replace('_', ' ')} → {c['customer']}" for c in chain)
+    return [
+        Found(
+            source_ref=f"customers/{case.customer_id}/chain",
+            trust="trusted_data",
+            summary=f"Fraud confirmed by a human is {len(chain)} step(s) away: {path}."
+            if chain
+            else f"No confirmed fraud within {CHAIN_STEPS} steps of shared devices and payout "
+            f"accounts, among {len(came_from)} connected customers.",
+            payload={
+                "chain": chain,
+                "close": close,
+                "connected": len(came_from),
+                "max_steps": CHAIN_STEPS,
+                "crowd": CROWD,
+            },
+        )
+    ]
+
+
+def _neighbours(session: Session, customers: list[str]) -> list[tuple[str, str, str]]:
+    """(customer, what they share, the other customer), without crowded devices."""
+    mine, theirs, anyone = aliased(EntityLink), aliased(EntityLink), aliased(EntityLink)
+    people = (
+        select(func.count())
+        .where(anyone.link_type == mine.link_type, anyone.link_value == mine.link_value)
+        .scalar_subquery()
+    )
+    rows = session.execute(
+        select(mine.customer_id, mine.link_type, theirs.customer_id)
+        .join(
+            theirs,
+            (theirs.link_type == mine.link_type) & (theirs.link_value == mine.link_value),
+        )
+        .where(
+            mine.customer_id.in_(customers),
+            theirs.customer_id != mine.customer_id,
+            (mine.link_type == "payout_account")
+            | ((mine.link_type == "device") & (people <= CROWD)),
+        )
+        .order_by(mine.customer_id, mine.link_type, theirs.customer_id)
+    )
+    return [(owner, link_type, customer) for owner, link_type, customer in rows]
+
+
 def _vector(session: Session, case: Case) -> list[float]:
     """From the same reads that a judgement sees, so both describe the same case."""
     reads = (
@@ -426,6 +499,14 @@ _register(
     NoArgs,
     "Many transfers just under a limit, or many new customers on one payout account.",
     _find_transfer_patterns,
+)
+_register(
+    "follow_links",
+    Tier.READ,
+    Autonomy.SHADOW,
+    NoArgs,
+    "Chains of shared devices and payout accounts that lead to confirmed fraud.",
+    _follow_links,
 )
 _register(
     "find_similar_cases",

@@ -14,14 +14,16 @@ import json
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
+from types import ModuleType
 
-from investigator import assessment, model_judge, tools
+from investigator import assessment, model_judge, patterns, tools
 from investigator.assessment import Judge, assess_with_rules
 from investigator.llm import Model
 from investigator.model_judge import judge_with
 from investigator.patterns import assess_with_patterns
 from investigator.policy import Tier
 from investigator.precedents import assess_with_precedents
+from investigator.rings import assess_with_rings
 
 # Free on OpenRouter in December 2026. Free models come and go: when this one goes, its saved
 # answers still show what it did, and a new version names a new model.
@@ -40,6 +42,7 @@ class Version:
     judge: Judge
     max_customer_reminders: int = 1
     model: Model | None = None
+    builds_on: tuple[ModuleType, ...] = ()  # judgements of other versions that this one calls
 
     def __post_init__(self) -> None:
         for name in self.reads:
@@ -52,6 +55,7 @@ class Version:
         something else. It covers the judgement and the read tools, not what all versions share."""
         handlers = [tools.TOOLS[name].read for name in self.reads]
         files = {inspect.getfile(self.judge), assessment.__file__}
+        files.update(inspect.getfile(module) for module in self.builds_on)
         if self.model is not None:
             files.add(str(model_judge.PROMPT))
         limits = [tools.HISTORY_DAYS, tools.TRANSFER_LIMIT_INR, tools.NEWCOMER_DAYS]
@@ -102,6 +106,14 @@ VERSIONS: dict[str, Version] = {
             description="rules-v2, and where it cannot decide, how humans closed similar cases.",
             reads=(*BASIC_READS, "find_transfer_patterns", "find_similar_cases"),
             judge=assess_with_precedents,
+            builds_on=(patterns,),
+        ),
+        Version(
+            name="rings-v1",
+            description="rules-v2, but follows links for three steps and ignores a shop's phone.",
+            reads=(*BASIC_READS, "find_transfer_patterns", "follow_links"),
+            judge=assess_with_rings,
+            builds_on=(patterns,),
         ),
         *(
             Version(
