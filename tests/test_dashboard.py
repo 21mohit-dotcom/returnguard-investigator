@@ -56,6 +56,10 @@ def test_open_cases_come_first_and_say_what_is_proposed(api: Api, worker: Any) -
     assert [c["id"] for c in work["cases"]] == [big, small, done["case"]["id"]]
     assert work["cases"][0]["proposal"] == {"tool": "propose_disposition", "outcome": "legit"}
     assert work["cases"][-1]["proposal"] is None
+    assert [e["source_tool"] for e in work["cases"][0]["evidence"]] == [
+        "get_transaction", "get_customer_history", "find_linked_customers",
+    ]  # fmt: skip
+    assert work["cases"][-1]["evidence"] == []
     assert work["worker"]["champion"] == "rules-v1"
     assert work["worker"]["last_seen"] is not None
 
@@ -86,3 +90,16 @@ def test_the_permissions_shown_are_the_ones_enforced(api: Api) -> None:
     assert effects["clear_low_exposure_case"] == ["deny", "deny", "deny", "allow"]
     assert [g["passed"] for g in shown["level_3"]["gates"]] == [False, True]
     assert set(shown["reserved_for_humans"]) == RESERVED_FOR_HUMANS
+
+
+def test_deciding_otherwise_takes_two_steps_that_are_both_on_record(api: Api, worker: Any) -> None:
+    """What the button "It is fraud" does when the Worker has suggested something else."""
+    case_id = api.send(risk_score=50)
+    pending = api.wait_for(case_id, "awaiting_approval")["approvals"][0]
+    note = "The shop does not exist."
+    api.post(f"/approvals/{pending['id']}/decision", decision="rejected", note=note)
+    assert api.post(f"/cases/{case_id}/close", outcome="fraud", note=note).status_code == 200
+    file = api.file(case_id)
+    assert file["case"]["state"] == "closed_fraud"
+    assert file["approvals"][0]["decision"] == "rejected"
+    assert [t["actor"] for t in file["trace"][-3:]] == ["human"] * 3

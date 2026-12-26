@@ -5,11 +5,11 @@ import { money } from "./dom.js";
 export const STATES = {
   new: "Waiting for the Worker",
   investigating: "Worker is investigating",
-  awaiting_approval: "Waiting for your decision",
+  awaiting_approval: "Needs your decision",
   awaiting_info: "Waiting for the customer",
-  needs_human: "Handed to you",
-  auto_cleared: "Cleared by the Worker",
-  closed_legit: "Closed as legitimate",
+  needs_human: "Needs your decision",
+  auto_cleared: "Closed as genuine by the Worker",
+  closed_legit: "Closed as genuine",
   closed_fraud: "Closed as fraud",
 };
 
@@ -23,15 +23,15 @@ export const TOOLS = {
   get_returnguard_record: "asked ReturnGuard for its record",
   get_core_banking_record: "asked Fineract for its record",
   add_note: "wrote a note",
-  propose_disposition: "proposed how to close the case",
+  propose_disposition: "suggested how to close the case",
   request_customer_info: "asked to send the customer a question",
-  clear_low_exposure_case: "cleared the case",
+  clear_low_exposure_case: "closed the case by itself",
 };
 
 export const SOURCES = {
-  get_transaction: "Transaction",
+  get_transaction: "Risk score",
   get_customer_history: "Customer history",
-  find_linked_customers: "Linked customers",
+  find_linked_customers: "Shared device, address or account",
   find_transfer_patterns: "Transfer patterns",
   follow_links: "Chain of links",
   find_similar_cases: "Similar past cases",
@@ -40,15 +40,29 @@ export const SOURCES = {
   customer_reply: "Customer's reply",
 };
 
-export const OUTCOMES = { fraud: "fraud", legit: "legitimate" };
+export const OUTCOMES = { fraud: "fraud", legit: "genuine" };
 const ADVICE = {
-  fraud: "This looks like fraud",
-  legit: "This looks legitimate",
-  ask_customer: "The customer should be asked",
-  hand_over: "A human has to settle this",
+  fraud: "It thinks this is fraud",
+  legit: "It thinks this is genuine",
+  ask_customer: "Not sure: the customer should be asked",
+  hand_over: "Not sure: a person has to decide",
 };
 
-export const LEVELS = ["Shadow", "Suggest", "Assist", "Bounded"];
+export const LEVELS = ["Watch", "Suggest", "Suggest and ask", "Close small cases"];
+export const ALLOWS = [
+  "It only investigates. A person decides every case.",
+  "It suggests an answer. A person decides.",
+  "It suggests an answer, or a question for the customer. A person approves each one.",
+  "It closes small cases that look genuine by itself. A person approves everything else.",
+];
+
+// For "Blocked: ...".
+const TRIED = {
+  propose_disposition: "suggesting how to close the case",
+  request_customer_info: "asking the customer a question",
+  clear_low_exposure_case: "closing the case by itself",
+  add_note: "writing a note",
+};
 
 // One line of the trace: a title, the reason, and how it should stand out.
 export function describe(line) {
@@ -57,7 +71,7 @@ export function describe(line) {
     case "case_opened":
       return {
         title: "Case opened",
-        text: `Score ${d.risk_score}, ${money(d.exposure_inr)} at stake.`,
+        text: `Risk score ${d.risk_score}, ${money(d.exposure_inr)}.`,
       };
     case "event_added":
       return { title: "Another event for this transaction" };
@@ -65,11 +79,11 @@ export function describe(line) {
       return { title: "Same event again, ignored", text: `Event ${d.event_id}`, tone: "quiet" };
     case "reads":
       return {
-        title: "Gathered evidence",
+        title: "Read the records",
         text: `${d.tools.map((t) => SOURCES[t] ?? t).join(", ")}.`,
       };
     case "tool_denied":
-      return { title: `Blocked: ${d.tool}`, text: d.reason, tone: "blocked" };
+      return { title: `Blocked: ${TRIED[d.tool] ?? d.tool.replaceAll("_", " ")}`, text: d.reason, tone: "blocked" };
     case "tool_call":
       return { title: capital(TOOLS[d.tool] ?? d.tool), text: said(d) };
     case "assessment":
@@ -77,24 +91,24 @@ export function describe(line) {
     case "resumed":
       return { title: "Carried on after a crash", text: d.reason, tone: "recovery" };
     case "failure":
-      return { title: "Something failed, so a human gets it", text: d.reason, tone: "recovery" };
+      return { title: "Something failed, so a person gets it", text: d.reason, tone: "recovery" };
     case "model_unavailable":
       return { title: "No answer from the language model", text: d.reason, tone: "recovery" };
     case "stopped":
-      return { title: "Stopped, and handed to a human", text: d.reason };
+      return { title: "Stopped, and handed to a person", text: d.reason };
     case "handed_over":
-      return { title: "Handed to a human", text: d.reason };
+      return { title: "Handed to a person", text: d.reason };
     case "reminder":
       return { title: `Reminder ${d.number} to the ${d.waiting_for}` };
     case "approval_decided":
       return {
-        title: d.decision === "approved" ? "Approved the proposal" : "Rejected the proposal",
+        title: d.decision === "approved" ? "Agreed with the Worker" : "Did not agree with the Worker",
         text: d.note,
         tone: "key",
       };
     case "quality_check":
       return {
-        title: d.agrees ? "Checked: rightly cleared" : "Checked: should not have been cleared",
+        title: d.agrees ? "Checked: rightly closed" : "Checked: should not have been closed",
         text: d.note,
         tone: "key",
       };
@@ -112,7 +126,7 @@ function moved({ actor, detail }) {
     return { worker: "Started investigating", human: "Sent back to the Worker", system: "Answer received" }[actor];
   }
   if (detail.to === "needs_human") {
-    return "Handed to a human";
+    return "Handed to a person";
   }
   return STATES[detail.to] ?? detail.to;
 }

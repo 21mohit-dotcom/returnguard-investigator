@@ -3,22 +3,23 @@
 import { get } from "./api.js";
 import { day, draw, el } from "./dom.js";
 import { act } from "./app.js";
+import { nameOf } from "./plain.js";
 import { describe, tell } from "./words.js";
 
 const FILTERS = [
   [null, "all", "Everything"],
   ["blocked", "blocked", "Blocked actions"],
   ["recovery", "recovery", "Failures and recovery"],
-  ["human", "human", "Human decisions"],
-  ["follow_up", "follow_up", "Follow-ups"],
-  ["duplicates", "duplicates", "Duplicates ignored"],
+  ["human", "human", "Decisions by people"],
+  ["follow_up", "follow_up", "Reminders"],
+  ["duplicates", "duplicates", "Repeats ignored"],
 ];
 const NOTHING = {
-  blocked: "Nothing has been blocked. The policy check runs before every single action.",
+  blocked: "Nothing has been blocked. The Worker's limits are checked before every action.",
   recovery: "Nothing has failed yet. To see a recovery, stop the Worker in the middle of a case and start it again.",
-  human: "No human has decided anything yet.",
+  human: "No person has decided anything yet.",
   follow_up: "Nobody has kept the Worker waiting long enough for a reminder.",
-  duplicates: "No event has arrived twice.",
+  duplicates: "No report has arrived twice.",
 };
 let older = [];
 let shownGroup;
@@ -29,7 +30,8 @@ export async function show(main, group) {
   shownGroup = group;
   const data = await get(`/activity${group ? `?group=${group}` : ""}`);
   draw(main, "head", [data.counts, group], () => [
-    el("h1", {}, "Activity"),
+    el("h1", {}, "Activity log"),
+    el("p", { class: "lead" }, "Everything the Worker and people did, in all cases, newest first. Nothing here can be changed or deleted by the Worker."),
     el(
       "nav",
       { class: "filters", "aria-label": "Show" },
@@ -67,9 +69,9 @@ function table(lines, group) {
           "li",
           { "data-actor": line.actor, "data-tone": tone },
           el("time", { datetime: line.created_at }, day(line.created_at)),
-          el("span", { class: "who" }, { worker: "Worker", human: "Human", system: "Outside" }[line.actor]),
+          el("span", { class: "who" }, { worker: "Worker", human: "Person", system: "Outside" }[line.actor]),
           el("div", {}, el("b", {}, title), text && el("p", {}, text)),
-          el("a", { class: "id", href: `#/case/${line.case_id}` }, line.transaction_id),
+          el("a", { href: `#/case/${line.case_id}`, title: line.transaction_id }, nameOf(line.transaction_id)),
         );
       }),
     ),

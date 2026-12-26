@@ -18,6 +18,10 @@ What was tried, what failed, and why things changed. Newest first.
   test; it locked a table, and in a local run it also took another test's case. Tests that need the running Worker
   now go last, and `scripts/check.sh` runs GitHub's checks before a push.
 
+- *The dashboard needed someone to explain it.* It was built around what the system stores, and it showed all of
+  it at once. Working on it every day had hidden that. It now starts with the question a reviewer has to answer.
+  [What changed and why](dashboard.md)
+
 **The comparisons were run again for this, also the held-out ones.** The sentence is in a file that all versions
 share, so every fingerprint changed, and a saved report counts only for the code it measured. Nothing was tuned
 and no decision changed: in all six reports only the fingerprints differ. The old reports are in the git history.

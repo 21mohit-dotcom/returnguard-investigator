@@ -6,12 +6,12 @@ import { day, draw, el, percent } from "./dom.js";
 
 const MEASURES = [
   ["right", "Right call", percent],
-  ["honest_accused", "Honest customers accused", percent],
-  ["honest_asked", "Honest customers questioned", percent],
-  ["fraud_value_missed", "Fraud value missed", percent],
-  ["human_minutes_per_case", "Human minutes per case, assumed", (n) => n.toFixed(1)],
+  ["honest_accused", "Genuine customers accused", percent],
+  ["honest_asked", "Genuine customers questioned", percent],
+  ["fraud_value_missed", "Share of fraud money missed", percent],
+  ["human_minutes_per_case", "Reviewer minutes per case (assumed)", (n) => n.toFixed(1)],
 ];
-const KINDS = { start: "Start", challenger: "Challenger", promotion: "Promotion", rollback: "Went back" };
+const KINDS = { start: "Start", challenger: "On trial", promotion: "Took over", rollback: "Went back" };
 
 export async function show(main) {
   main.className = "page versions";
@@ -44,18 +44,18 @@ function pair(now, history) {
   const about = (name) => now.versions.find((v) => v.name === name)?.description;
   const promoted = history.find((r) => r.kind !== "challenger")?.kind === "promotion";
   const others = now.versions.filter((v) => v.name !== now.champion && v.name !== now.challenger);
-  const pick = el("select", { id: "pick" }, others.map((v) => el("option", { value: v.name }, v.name)));
-  const watch = () => ask("Why should it watch?", (reason) => post("/versions/challenger", { version: pick.value, reason }));
+  const pick = el("select", { id: "pick" }, others.map((v) => el("option", { value: v.name }, `${v.name}: ${v.description}`)));
+  const watch = () => ask("Why do you want to try it?", (reason) => post("/versions/challenger", { version: pick.value, reason }));
   return [
     el("h1", {}, "Versions of the Worker"),
-    el("p", { class: "lead" }, "A new version first watches. It takes over only if every gate passes and a human agrees."),
+    el("p", { class: "lead" }, "The Worker improves by being replaced. A new version first judges the same cases in secret, without any effect. It takes over only if it passes every test below and a person agrees."),
     el(
       "div",
       { class: "pair" },
       el(
         "section",
         { class: "champion" },
-        el("h2", {}, "In force"),
+        el("h2", {}, "Working now"),
         el("p", { class: "name" }, now.champion),
         el("p", {}, about(now.champion)),
         promoted &&
@@ -64,14 +64,14 @@ function pair(now, history) {
       el(
         "section",
         { class: "challenger" },
-        el("h2", {}, "Watching, without effect"),
+        el("h2", {}, "On trial, without effect"),
         now.challenger
           ? [el("p", { class: "name" }, now.challenger), el("p", {}, about(now.challenger))]
-          : el("p", { class: "empty" }, "No version is watching."),
+          : el("p", { class: "empty" }, "No version is on trial."),
         el(
           "div",
           { class: "pick" },
-          el("label", { for: "pick" }, now.challenger ? "Watch with another" : "Let one watch"),
+          el("label", { for: "pick" }, now.challenger ? "Try another one" : "Try a new version"),
           pick,
           el("button", { type: "button", class: "quiet", onclick: watch }, "Start"),
         ),
@@ -86,7 +86,7 @@ function live(now) {
   if (!l.judged_by_both) return el("p", {}, `${now.challenger} has not judged a live case yet.`);
   const lines = [
     `Both judged ${l.judged_by_both} live cases and agreed on ${l.same_recommendation}.`,
-    `Humans closed ${l.closed_by_humans} of them. They contradicted ${now.champion} ${times(l.champion_contradicted)} and ${now.challenger} ${times(l.challenger_contradicted)}.`,
+    `People closed ${l.closed_by_humans} of them. They contradicted ${now.champion} ${times(l.champion_contradicted)} and ${now.challenger} ${times(l.challenger_contradicted)}.`,
     l.challenger_failed && `${now.challenger} failed ${times(l.challenger_failed)}.`,
     l.challenger_unavailable && `Its model did not answer ${times(l.challenger_unavailable)}.`,
   ];
@@ -107,7 +107,7 @@ function earnIt(now, comparison, gates, problem) {
     );
   const { report } = comparison;
   const failed = gates?.filter((g) => !g.passed).length;
-  const promote = () => ask("Why promote it?", (reason) => post("/versions/promote", { comparison_id: comparison.id, reason }));
+  const promote = () => ask("Why should it take over?", (reason) => post("/versions/promote", { comparison_id: comparison.id, reason }));
   return [
     el(
       "section",
@@ -130,7 +130,7 @@ function earnIt(now, comparison, gates, problem) {
     el(
       "section",
       {},
-      el("h2", {}, "The gates"),
+      el("h2", {}, "What it must pass before it takes over"),
       problem
         ? el("p", {}, problem)
         : [
@@ -141,8 +141,8 @@ function earnIt(now, comparison, gates, problem) {
                 el("li", { "data-passed": String(g.passed) }, el("span", { class: "result" }, g.passed ? "Pass" : "Fail"), el("b", {}, g.name), el("span", {}, g.detail)),
               ),
             ),
-            el("button", { type: "button", class: "primary", disabled: failed > 0, onclick: promote }, `Promote ${now.challenger}`),
-            failed > 0 && el("p", { class: "by" }, `${failed} of ${gates.length} gates fail. Nobody can override them.`),
+            el("button", { type: "button", class: "primary", disabled: failed > 0, onclick: promote }, `Let ${now.challenger} take over`),
+            failed > 0 && el("p", { class: "by" }, `${failed} of ${gates.length} tests fail. Nobody can override them.`),
           ],
     ),
   ];
@@ -162,7 +162,7 @@ function past(history) {
           { "data-actor": "human" },
           el("time", { datetime: r.changed_at }, day(r.changed_at)),
           el("span", { class: "who" }, KINDS[r.kind] ?? r.kind),
-          el("div", {}, el("b", {}, `${r.champion} in force${r.challenger ? `, ${r.challenger} watching` : ""}`), el("p", {}, r.reason)),
+          el("div", {}, el("b", {}, `${r.champion} working${r.challenger ? `, ${r.challenger} on trial` : ""}`), el("p", {}, r.reason)),
           el("span", { class: "id" }, r.changed_by),
         ),
       ),

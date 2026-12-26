@@ -2,12 +2,12 @@
 
 import * as activity from "./activity.js";
 import { forgetKey, get, hasKey, setKey } from "./api.js";
+import * as oneCase from "./case.js";
 import { ago, draw, el, updateAges } from "./dom.js";
+import * as list from "./list.js";
 import * as permissions from "./permissions.js";
 import * as results from "./results.js";
 import * as versions from "./versions.js";
-import { LEVELS } from "./words.js";
-import * as work from "./work.js";
 
 const EVERY = 2000;
 const SILENT_AFTER = 20;
@@ -18,9 +18,9 @@ const notice = document.getElementById("notice");
 const SCREENS = [
   ["work", "Cases"],
   ["results", "Results"],
-  ["activity", "Activity"],
+  ["activity", "Activity log"],
   ["versions", "Versions"],
-  ["permissions", "Permissions"],
+  ["permissions", "Limits"],
 ];
 
 let shown = null;
@@ -28,7 +28,7 @@ let turn = 0;
 
 function route() {
   const [, screen = "work", rest] = location.hash.split("/");
-  if (screen === "case") return { screen: "work", caseId: Number(rest), key: "work" };
+  if (screen === "case") return { screen: "work", caseId: Number(rest), key: "case" };
   return { screen, rest, key: screen };
 }
 
@@ -48,7 +48,8 @@ export async function refresh() {
     else if (screen === "results") await results.show(main);
     else if (screen === "versions") await versions.show(main);
     else if (screen === "permissions") await permissions.show(main);
-    else await work.show(main, caseId, data);
+    else if (caseId) await oneCase.show(main, caseId, data);
+    else list.show(main, data);
     updateAges(main, data.now);
     if (notice.dataset.kind === "offline") say("");
   } catch (error) {
@@ -108,9 +109,9 @@ function bar(data, screen) {
         SCREENS.map(([key, title]) => el("a", { href: `#/${key}`, "aria-current": key === screen && "page" }, title)),
       ),
       el(
-        "p",
-        { class: "worker", "data-on": String(worker.enabled) },
-        worker.enabled ? `Worker on, level ${worker.level} ${LEVELS[worker.level]}, ${worker.champion}` : "Worker switched off",
+        "a",
+        { class: "worker", href: "#/permissions", "data-on": String(worker.enabled) },
+        worker.enabled ? "The Worker is on" : "The Worker is off",
       ),
       el("button", { type: "button", class: "plain", onclick: signOut }, "Sign out"),
     ),
@@ -123,30 +124,42 @@ function signOut() {
   refresh();
 }
 
+// Anyone can read this key in the README. It works only where nobody has set another one.
+const DEMO_KEY = "local-reviewer-key";
+const onThisComputer = ["localhost", "127.0.0.1"].includes(location.hostname);
+
 function signIn(problem) {
   top.replaceChildren();
   shown = null;
   if (document.getElementById("key") && !problem) return;
   main.className = "sign-in";
   const key = el("input", { type: "password", id: "key", required: true, autocomplete: "off" });
-  const enter = (event) => {
-    event.preventDefault();
-    setKey(key.value.trim());
+  const enter = (value) => {
+    setKey(value);
     refresh();
+  };
+  const submit = (event) => {
+    event.preventDefault();
+    enter(key.value.trim());
   };
   main.replaceChildren(
     el(
       "form",
-      { onsubmit: enter },
+      { onsubmit: submit },
       el("h1", {}, "ReturnGuard Investigator"),
-      el("p", {}, "The Worker investigates. You decide. Every decision is kept under your name."),
-      el("label", { for: "key" }, "Reviewer key"),
+      el("p", {}, "A Worker investigates suspicious payments and returns. You make the decision."),
+      onThisComputer && [
+        el("button", { type: "button", class: "primary", onclick: () => enter(DEMO_KEY) }, "Open the demo"),
+        el("p", { class: "by" }, "Uses the demo key from the README. All customers and payments are made up."),
+      ],
+      el("label", { for: "key" }, onThisComputer ? "Or sign in with your own reviewer key" : "Reviewer key"),
+      el("small", {}, "It is set as INVESTIGATOR_REVIEWER_KEYS on the server, and puts your name on each decision."),
       key,
       problem && el("p", { class: "problem", role: "alert" }, problem),
-      el("button", { type: "submit", class: "primary" }, "Sign in"),
+      el("button", { type: "submit", class: onThisComputer ? "quiet" : "primary" }, "Sign in"),
     ),
   );
-  key.focus();
+  if (!onThisComputer) key.focus();
 }
 
 window.addEventListener("hashchange", () => {

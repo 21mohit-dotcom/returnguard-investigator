@@ -3,37 +3,45 @@
 import { get, post } from "./api.js";
 import { act } from "./app.js";
 import { day, draw, el, money } from "./dom.js";
-import { LEVELS } from "./words.js";
+import { ALLOWS, capital, LEVELS } from "./words.js";
 
-const ALLOWS = [
-  "Investigates and takes notes. Humans get every case.",
-  "May also propose how to close a case.",
-  "May also propose a question to the customer.",
-  "May also clear small cases that look legitimate.",
-];
-const EFFECTS = { allow: "Yes", needs_approval: "Asks first", deny: "No" };
+const NEVER = {
+  block_customer: "block a customer",
+  unblock_customer: "unblock a customer",
+  authorise_transaction: "authorise a transaction",
+  approve_refund: "approve a refund",
+  reject_refund: "reject a refund",
+  transfer_money: "move money",
+  change_risk_policy: "change a risk rule",
+  change_autonomy_level: "give itself more freedom",
+  approve_proposal: "approve its own suggestion",
+  close_case: "close a case as fraud",
+};
+const EFFECTS = { allow: "Yes", needs_approval: "Asks a person", deny: "No" };
 
 export async function show(main) {
   main.className = "page permissions";
   const [rules, history] = await Promise.all([get("/permissions"), get("/limits")]);
   const now = history[0];
   draw(main, "head", now, () => [
-    el("h1", {}, "Permissions"),
-    el("p", { class: "lead" }, "These are checked before every action. A better version of the Worker does not get more of them."),
-    controls(now),
+    el("h1", {}, "What the Worker may do"),
+    el("p", { class: "lead" }, "These limits are checked before every action. A better version of the Worker gets the same ones."),
   ]);
+  draw(main, "never", rules.reserved_for_humans, never);
+  draw(main, "controls", now, () => controls(now));
   draw(main, "earned", [rules.level_3, now], () => earned(rules.level_3, now));
   draw(main, "table", [rules.tools, now.autonomy_level], () => matrix(rules.tools, now.autonomy_level));
-  draw(main, "never", rules.reserved_for_humans, (names) =>
-    el(
-      "section",
-      { class: "never" },
-      el("h2", {}, "Never, at any level"),
-      el("p", {}, "No tool for these exists. The Worker's database login has no right to record them either."),
-      el("ul", {}, names.map((n) => el("li", {}, n.replaceAll("_", " ")))),
-    ),
-  );
   draw(main, "history", history, () => past(history));
+}
+
+function never(names) {
+  return el(
+    "section",
+    { class: "never" },
+    el("h2", {}, "It can never"),
+    el("ul", {}, names.map((n) => el("li", {}, NEVER[n] ?? n.replaceAll("_", " ")))),
+    el("p", { class: "by" }, "The Worker has no tool for any of these, and its database login cannot record them either."),
+  );
 }
 
 function controls(now) {
@@ -55,23 +63,23 @@ function controls(now) {
   return el(
     "form",
     { class: "controls", onsubmit: save },
-    el("label", { class: "switch" }, enabled, el("span", {}, "The Worker may work"), el("small", {}, "Switched off, it stops at once and its cases go to humans.")),
+    el("label", { class: "switch" }, enabled, el("span", {}, "The Worker is on"), el("small", {}, "Switched off, it stops at once and a person gets its cases.")),
     el(
       "fieldset",
       {},
-      el("legend", {}, "Level"),
+      el("legend", {}, "How much may it do?"),
       LEVELS.map((name, level) =>
         el(
           "label",
           {},
           el("input", { type: "radio", name: "level", value: String(level), checked: level === now.autonomy_level }),
-          el("b", {}, `${level} ${name}`),
+          el("b", {}, `${level}. ${name}`),
           el("span", {}, ALLOWS[level]),
         ),
       ),
     ),
-    el("div", { class: "field" }, el("label", { for: "limit" }, "At level 3, clear alone up to (₹)"), limit),
-    el("div", { class: "field" }, el("label", { for: "why" }, "Reason for the change"), reason),
+    el("div", { class: "field" }, el("label", { for: "limit" }, "At level 3, it may close cases up to (₹)"), limit),
+    el("div", { class: "field" }, el("label", { for: "why" }, "Why are you changing this?"), reason),
     el("button", { type: "submit", class: "primary" }, "Save"),
   );
 }
@@ -82,13 +90,13 @@ function earned({ gates, checks }, now) {
   return el(
     "section",
     {},
-    el("h2", {}, clears ? "Level 3 is in force" : "Level 3 has to be earned"),
+    el("h2", {}, clears ? "The Worker has earned level 3" : "Level 3 has to be earned"),
     el(
       "p",
       {},
       clears
-        ? "One check that finds a mistake puts the Worker back to level 2."
-        : "Nobody can grant it before the version in force has shown this:",
+        ? "People check a hidden sample of what it closes. One mistake puts it back to level 2."
+        : "Nobody can choose it before the Worker has shown this:",
     ),
     el(
       "ul",
@@ -98,15 +106,15 @@ function earned({ gates, checks }, now) {
       ),
     ),
     (clears || looked > 0) &&
-      el("p", {}, `Of the cases it cleared alone, humans have checked ${looked} and found ${checks.disagreed} wrong. Still waiting for a check: ${checks.waiting}. At 10 the Worker stops clearing.`),
+      el("p", {}, `People have checked ${looked} of the cases it closed by itself and found ${checks.disagreed} wrong. ${checks.waiting} still wait for a check. At 10 it stops closing cases.`),
   );
 }
 
 function matrix(tools, current) {
   return el(
-    "section",
-    {},
-    el("h2", {}, "Every tool the Worker has"),
+    "details",
+    { class: "more" },
+    el("summary", {}, el("b", {}, `All ${tools.length} tools, level by level`), el("span", {}, "Made by the same check that stops the Worker")),
     el(
       "div",
       { class: "scroll", tabindex: "0" },
@@ -116,7 +124,7 @@ function matrix(tools, current) {
         el(
           "thead",
           {},
-          el("tr", {}, el("th", { scope: "col" }, "Tool"), LEVELS.map((name, level) => el("th", { scope: "col", "data-now": level === current }, `${level} ${name}`))),
+          el("tr", {}, el("th", { scope: "col" }, "Tool"), LEVELS.map((name, level) => el("th", { scope: "col", "data-now": level === current }, `${level}. ${name}`))),
         ),
         el(
           "tbody",
@@ -125,7 +133,7 @@ function matrix(tools, current) {
             el(
               "tr",
               {},
-              el("th", { scope: "row" }, el("span", { class: "id" }, t.name), el("small", {}, t.description)),
+              el("th", { scope: "row" }, capital(t.description), el("small", { class: "id" }, t.name)),
               t.effects.map((effect, level) => el("td", { "data-effect": effect, "data-now": level === current }, EFFECTS[effect])),
             ),
           ),
@@ -137,9 +145,9 @@ function matrix(tools, current) {
 
 function past(history) {
   return el(
-    "section",
-    {},
-    el("h2", {}, "Who changed them"),
+    "details",
+    { class: "more" },
+    el("summary", {}, el("b", {}, "Who changed the limits"), el("span", {}, `${history.length} ${history.length === 1 ? "entry" : "entries"}`)),
     el(
       "ol",
       { class: "feed" },
@@ -148,8 +156,8 @@ function past(history) {
           "li",
           { "data-actor": "human" },
           el("time", { datetime: r.changed_at }, day(r.changed_at)),
-          el("span", { class: "who" }, r.enabled ? `Level ${r.autonomy_level}` : "Switched off"),
-          el("div", {}, el("b", {}, r.reason), el("p", {}, `Clear alone up to ${money(r.auto_clear_max_inr)}.`)),
+          el("span", { class: "who" }, r.enabled ? `Level ${r.autonomy_level}` : "Off"),
+          el("div", {}, el("b", {}, r.reason), el("p", {}, `At level 3, up to ${money(r.auto_clear_max_inr)}.`)),
           el("span", { class: "id" }, r.changed_by),
         ),
       ),

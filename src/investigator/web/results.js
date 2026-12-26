@@ -4,7 +4,7 @@ import { get } from "./api.js";
 import { draw, el, money, percent } from "./dom.js";
 
 const DAYS = 30;
-const STATUS = { met: "Met", missed: "Missed", too_few: "Too few cases" };
+const STATUS = { met: "Met", missed: "Missed", too_few: "Too early to say" };
 
 export async function show(main) {
   main.className = "page results";
@@ -18,11 +18,11 @@ function head({ cases }) {
   const waiting = `${cases.still_open} still open`;
   return [
     el("h1", {}, "Results"),
-    el("p", { class: "lead" }, "The job: stop fraud, leave genuine customers alone, and cost reviewers little time. What a human decided counts as the truth."),
+    el("p", { class: "lead" }, "Is the Worker doing its job? It should catch fraud, leave genuine customers alone, and save reviewers time. What a person decided counts as the truth."),
     el(
       "p",
       {},
-      `Last ${DAYS} days: ${cases.opened} cases. Humans closed ${cases.closed_by_humans}, the Worker cleared ${cases.cleared_alone} alone, ${waiting}.`,
+      `Last ${DAYS} days: ${cases.opened} cases. People closed ${cases.closed_by_humans}, the Worker closed ${cases.cleared_alone} by itself, ${waiting}.`,
     ),
   ];
 }
@@ -38,11 +38,11 @@ function targets(data) {
       el(
         "table",
         {},
-        el("thead", {}, el("tr", {}, ["Measure", "Now", "Target", "Cases", ""].map((t) => (t ? el("th", { scope: "col" }, t) : el("td", {}))))),
+        el("thead", {}, el("tr", {}, ["Measure", "Now", "Target", "Cases", "Result"].map((t) => el("th", { scope: "col" }, t)))),
         el("tbody", {}, data.targets.map(row)),
       ),
     ),
-    el("p", { class: "by" }, `A target is judged from ${data.enough_cases} cases on. With fewer, the share is mostly chance.`),
+    el("p", { class: "by" }, `A result needs at least ${data.enough_cases} cases. With fewer, it would be mostly chance.`),
   );
 }
 
@@ -69,9 +69,9 @@ function facts({ money: m, median_seconds_to_first_answer: wait }) {
     {},
     el("h2", {}, "In rupees and seconds"),
     m.fraud_cases
-      ? el("p", {}, `Humans confirmed fraud in ${m.fraud_cases} cases with ${money(m.at_stake_inr)} at stake. The Worker had proposed fraud for ${money(m.called_fraud_inr)} of it.`)
-      : el("p", {}, "No human has confirmed fraud yet."),
+      ? el("p", {}, `People confirmed fraud in ${m.fraud_cases} ${m.fraud_cases === 1 ? "case" : "cases"}, worth ${money(m.at_stake_inr)}. The Worker had suggested fraud for ${money(m.called_fraud_inr)} of it.`)
+      : el("p", {}, "No person has confirmed fraud yet."),
     wait !== null && el("p", {}, `Half of the cases had a first answer within ${duration(wait)} of being reported.`),
-    el("p", { class: "by" }, "At stake is not the same as saved: nobody knows what would have happened without the Worker."),
+    el("p", { class: "by" }, "This is not money saved. Nobody knows what would have happened without the Worker."),
   );
 }

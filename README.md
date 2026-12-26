@@ -57,15 +57,15 @@ docker compose start worker
 
 ## Watch it work
 
-![A case in the dashboard](docs/images/case.png)
+![The cases that need a decision](docs/images/cases.png)
 
-Open http://localhost:8010, sign in with `local-reviewer-key`, and let made-up transactions come in:
+Open http://localhost:8010, press *Open the demo*, and let made-up transactions come in:
 
 ```bash
 uv run python scripts/live.py
 ```
 
-The dashboard shows each case from the event to the human's decision, what was blocked, what recovered
+The first page shows what needs a decision. The rest shows each case from the event to the human's decision, what was blocked, what recovered
 after a crash, whether a new version may take over, and whether the Worker
 [reaches its targets](docs/business-goal.md). [More about it](docs/dashboard.md)
 

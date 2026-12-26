@@ -1,6 +1,6 @@
 """Plays the outside world, slowly enough to watch:  uv run python scripts/live.py
 
-Open http://localhost:8010 and sign in with `local-reviewer-key`. This script reports made-up
+Open http://localhost:8010 and press "Open the demo". This script reports made-up
 transactions every few seconds and answers questions as the customer. It never decides anything:
 that is for you, on the screen. Stop it with Ctrl+C.
 """
@@ -93,7 +93,7 @@ def main() -> None:
     options = parser.parse_args()
     client = Client(options.url)
     client.wait_until_up()
-    print(f"Open {options.url} and sign in with the key: local-reviewer-key")
+    print(f"Open {options.url} and press 'Open the demo'. (The key is local-reviewer-key.)")
     answered: dict[int, float] = {}
     for story in STORIES:
         print(f"  {story.__name__.replace('_', ' ')}: {(story.__doc__ or 'the second one.')}")

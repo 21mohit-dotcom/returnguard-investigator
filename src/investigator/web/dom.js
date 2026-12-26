@@ -45,7 +45,8 @@ export function ago(moment, now) {
   if (seconds < 60) return `${seconds} s ago`;
   if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`;
   if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`;
-  return `${Math.round(seconds / 86400)} days ago`;
+  const days = Math.round(seconds / 86400);
+  return days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
 // "5 s ago" goes out of date while its data stays the same, so draw() would never touch it again.

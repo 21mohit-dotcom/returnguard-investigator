@@ -8,7 +8,15 @@ from sqlalchemy.orm import Session
 
 from investigator import autonomy
 from investigator.case_file import current_limits, current_release
-from investigator.models import Action, Approval, Case, Comparison, QualityCheck, Trace
+from investigator.models import (
+    Action,
+    Approval,
+    Case,
+    Comparison,
+    Evidence,
+    QualityCheck,
+    Trace,
+)
 from investigator.policy import RESERVED_FOR_HUMANS, Autonomy, Limits, check
 from investigator.states import CLOSED, Actor, CaseState
 from investigator.tools import TOOLS
@@ -48,6 +56,7 @@ def work(session: Session) -> dict[str, Any]:
         ),
     ]
     checks = set(session.scalars(to_check))
+    evidence = _latest_evidence(session, [row[0] for row in rows if row[0].state not in CLOSED])
     limits = current_limits(session)
     release = current_release(session)
     champion = VERSIONS.get(release.champion)
@@ -67,6 +76,7 @@ def work(session: Session) -> dict[str, Any]:
                 "id": case.id,
                 "transaction_id": case.transaction_id,
                 "customer_id": case.customer_id,
+                "source": case.source,
                 "state": case.state,
                 "exposure_inr": case.exposure_inr,
                 "expected_loss_inr": case.expected_loss_inr,
@@ -76,10 +86,26 @@ def work(session: Session) -> dict[str, Any]:
                 "closed_at": case.closed_at,
                 "check_waiting": case.id in checks,
                 "proposal": tool and {"tool": tool, "outcome": args.get("outcome")},
+                "evidence": evidence.get(case.id, []),
             }
             for case, _, tool, args in rows
         ],
     }
+
+
+def _latest_evidence(session: Session, cases: list[Case]) -> dict[int, list[dict[str, Any]]]:
+    """What the Worker read in the current round, and all replies: enough to say what a case is
+    about without opening it."""
+    found: dict[int, list[dict[str, Any]]] = {}
+    rounds = {case.id: case.round for case in cases}
+    for item in session.scalars(
+        select(Evidence).where(Evidence.case_id.in_(rounds)).order_by(Evidence.id)
+    ):
+        if item.round == rounds[item.case_id] or item.source_tool == "customer_reply":
+            found.setdefault(item.case_id, []).append(
+                {"source_tool": item.source_tool, "trust": item.trust, "payload": item.payload}
+            )
+    return found
 
 
 def activity(session: Session, group: str | None, before: int | None) -> dict[str, Any]:
