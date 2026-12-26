@@ -1,8 +1,9 @@
-"""Three short stories against a running system:  uv run python scripts/demo.py
+"""Four short stories against a running system:  uv run python scripts/demo.py
 
     1. A fraud ring: the second customer is caught through a shared payout account.
     2. A duplicate event, and a customer note that tries to give the Worker orders.
     3. An unclear case: the Worker asks the customer, then hands over to a human.
+    4. An action that the Worker's level does not allow.
 
 All data is made up. `--trace 12` prints the trace of case 12 instead.
 """
@@ -112,6 +113,20 @@ def unclear(client: Client) -> None:
     client.print_trace(case_id)
 
 
+def blocked(client: Client) -> None:
+    print("\n=== 4. A blocked action ===")
+    before = client.get("/limits")[0]
+    limits = {k: before[k] for k in ("enabled", "autonomy_level", "auto_clear_max_inr")}
+    why = "Show an action that is not allowed."
+    client.post("/limits", **(limits | {"autonomy_level": 1, "reason": why}))
+    try:
+        case_id = client.event("esha")["case_id"]  # as unclear as case 3, so it wants to ask
+        client.wait_for(case_id, "needs_human")
+        client.print_trace(case_id)
+    finally:
+        client.post("/limits", **(limits | {"reason": "End of the demo."}))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8010")
@@ -122,7 +137,7 @@ def main() -> None:
     if options.trace:
         client.print_trace(options.trace)
         return
-    for story in (ring, injection, unclear):
+    for story in (ring, injection, unclear, blocked):
         story(client)
 
 

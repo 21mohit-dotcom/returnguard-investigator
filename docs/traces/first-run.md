@@ -74,7 +74,32 @@ Case 9: needs_human
     [assumption] The customer has replied, but the reply is not independently verified. evidence=[34]
 ```
 
-## 4. The Worker is killed in the middle of a case
+## 4. An action that is blocked
+
+At level 1 the Worker may not ask a customer. The policy check refuses, and a human gets the case with the
+reason. This is the fourth story of `scripts/demo.py`.
+
+```text
+=== 4. A blocked action ===
+
+Case 5: needs_human
+  16:18:35.600  system  case_opened       event_id=esha-cae60d, risk_score=85, exposure_inr=4900, expected_loss_inr=4165.00
+  16:18:36.447  worker  transition        to=investigating, from=new, reason=Picked up from the queue.
+  16:18:36.457  worker  tool_call         tool=get_transaction, effect=allow, evidence_ids=[18]
+  16:18:36.470  worker  tool_call         tool=get_customer_history, effect=allow, evidence_ids=[19]
+  16:18:36.483  worker  tool_call         tool=find_linked_customers, effect=allow, evidence_ids=[20]
+  16:18:36.496  worker  assessment        rationale=The signals disagree, and the records alone cannot settle it., recommendation=ask_customer
+  16:18:36.514  worker  tool_denied       tool=request_customer_info, reason='request_customer_info' needs autonomy level 2; the Worker is at level 1.
+  16:18:36.524  worker  stopped           reason=The signals disagree, and the records alone cannot settle it. ('request_customer_info' needs autonomy level 2; the Worker is at level 1.)
+  16:18:36.524  worker  transition        to=needs_human, from=investigating, reason=The signals disagree, and the records alone cannot settle it. ('request_customer_info' needs autonomy level 2; the Worker is at level 1.)
+  Claims:
+    [verified_fact] Risk score 85/100, exposure ₹4900.00. Score reasons: none given. evidence=[18]
+    [verified_fact] 0 earlier events worth ₹0 in 90 days; no fraud confirmed by a human. evidence=[19]
+    [verified_fact] Shares a device, address or payout account with 0 other customers; 0 of them have fraud confirmed by a human. evidence=[20]
+    [insufficient_evidence] Nothing on record explains why this transaction looks risky. evidence=[]
+```
+
+## 5. The Worker is killed in the middle of a case
 
 The Worker process received SIGKILL right after its third tool call. The case as it was left:
 

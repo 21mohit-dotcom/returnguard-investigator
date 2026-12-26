@@ -40,9 +40,9 @@ docker compose up --build --detach
 uv run python scripts/demo.py
 ```
 
-The demo tells three stories and prints the trace of each: a fraud ring caught through a shared
-payout account, a duplicate event with a note that tries to give the Worker orders, and an unclear
-case that ends with a human. The same output is in
+The demo tells four stories and prints the trace of each: a fraud ring caught through a shared
+payout account, a duplicate event with a note that tries to give the Worker orders, an unclear
+case that ends with a human, and an action that is blocked. The same output is in
 [docs/traces/first-run.md](docs/traces/first-run.md). The API and its docs are at
 http://localhost:8010/docs (event key `local-event-key`, reviewer key `local-reviewer-key`).
 
@@ -66,7 +66,8 @@ uv run python scripts/live.py
 ```
 
 The dashboard shows each case from the event to the human's decision, what was blocked, what recovered
-after a crash, and whether a new version may take over. [More about it](docs/dashboard.md)
+after a crash, whether a new version may take over, and whether the Worker
+[reaches its targets](docs/business-goal.md). [More about it](docs/dashboard.md)
 
 ## See a new version earn its place
 
@@ -208,13 +209,14 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 | `release.py` | shadow record, gates, promotion and going back |
 | `intake.py` | events and customer replies |
 | `review.py` | what humans do |
+| `outcomes.py` | whether the Worker reaches its targets on live cases |
 | `api.py` | HTTP endpoints |
 | `dashboard.py`, `web/` | the dashboard: what it asks, and the page itself |
 | `models.py` | database tables |
 
 `evaluation/` holds the made-up cases, their true answers and the scoring. The Worker never sees it.
 
-More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [autonomy](docs/autonomy.md) · [precedents](docs/precedents.md) · [other frameworks](docs/frameworks.md) · [decisions](docs/adr) · [journal](docs/journal.md)
+More: [business goal](docs/business-goal.md) · [context, harness, models, data](docs/engineering.md) · [Fineract](docs/fineract.md) · [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [autonomy](docs/autonomy.md) · [precedents](docs/precedents.md) · [other frameworks](docs/frameworks.md) · [decisions](docs/adr) · [journal](docs/journal.md)
 
 ## Limits of this version
 
@@ -222,6 +224,8 @@ More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) �
 - Sending a message to a customer is simulated: the approved text is written to the trace.
 - Every reviewer key has the same rights, including changing the Worker's limits.
 - ReturnGuard's amounts are in Brazilian reais. They are converted at a fixed demo rate of ₹16.
+- Links between customers are followed for one step, so a chain is found only pair by pair.
+- The targets on the *Results* screen are proposals. A business has to set its own.
 - The evaluation runs without ReturnGuard and Fineract, so it does not show yet what they add.
 - The rules use records from ReturnGuard and Fineract to find conflicts and confirmed fraud. They do
   not yet judge patterns in them. A reviewer sees those in the evidence.

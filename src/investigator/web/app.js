@@ -4,6 +4,7 @@ import * as activity from "./activity.js";
 import { forgetKey, get, hasKey, setKey } from "./api.js";
 import { ago, draw, el, updateAges } from "./dom.js";
 import * as permissions from "./permissions.js";
+import * as results from "./results.js";
 import * as versions from "./versions.js";
 import { LEVELS } from "./words.js";
 import * as work from "./work.js";
@@ -16,6 +17,7 @@ const main = document.getElementById("main");
 const notice = document.getElementById("notice");
 const SCREENS = [
   ["work", "Cases"],
+  ["results", "Results"],
   ["activity", "Activity"],
   ["versions", "Versions"],
   ["permissions", "Permissions"],
@@ -43,6 +45,7 @@ export async function refresh() {
     if (mine !== turn) return; // something newer has started in the meantime
     draw(top, "bar", [data.worker, screen, silence(data)], () => bar(data, screen));
     if (screen === "activity") await activity.show(main, rest);
+    else if (screen === "results") await results.show(main);
     else if (screen === "versions") await versions.show(main);
     else if (screen === "permissions") await permissions.show(main);
     else await work.show(main, caseId, data);

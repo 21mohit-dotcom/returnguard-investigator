@@ -1,5 +1,8 @@
 # Architecture
 
+What the judgement gets to see, which models are used and how the data fits together are on
+[a page of their own](engineering.md).
+
 ```mermaid
 flowchart LR
     payments[Payment system] -->|event| api

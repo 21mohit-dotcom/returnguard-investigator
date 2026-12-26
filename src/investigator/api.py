@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from dbos import DBOSClient
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine, create_engine, func, select, text
 from sqlalchemy.orm import Session
 
-from investigator import autonomy, dashboard, intake, release, review
+from investigator import autonomy, dashboard, intake, outcomes, release, review
 from investigator.case_file import CaseNotFoundError
 from investigator.config import api_settings
 from investigator.intake import Enqueue, EventIn
@@ -260,6 +260,14 @@ def get_activity(
     before: int | None = None,
 ) -> dict[str, Any]:
     return dashboard.activity(db, group, before)
+
+
+@app.get("/outcomes")
+def get_outcomes(
+    db: Db, _: Reviewer, days: Annotated[int, Query(ge=1, le=365)] = 30
+) -> dict[str, Any]:
+    """Is the Worker doing its job? Live cases of the last days, against the targets."""
+    return outcomes.overview(db, days)
 
 
 @app.get("/permissions")

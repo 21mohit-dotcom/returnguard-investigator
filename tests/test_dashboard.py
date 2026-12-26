@@ -19,7 +19,9 @@ def get(api: Api, path: str) -> Any:
     return reply.json()
 
 
-@pytest.mark.parametrize("path", ["/work", "/activity", "/permissions", "/versions/comparisons"])
+@pytest.mark.parametrize(
+    "path", ["/work", "/activity", "/outcomes", "/permissions", "/versions/comparisons"]
+)
 def test_the_data_needs_a_reviewer_key(api: Api, path: str) -> None:
     assert api.http.get(path).status_code == 401
     assert api.http.get(path, headers=SENDER).status_code == 401

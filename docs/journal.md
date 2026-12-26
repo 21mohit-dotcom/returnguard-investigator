@@ -2,6 +2,30 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 26 December 2026: reading the assignment again, line by line
+
+**Goal.** Compare everything that was asked for with what is there.
+
+**What was missing**
+
+- *Nobody could see whether the Worker reaches its goal.* There was an evaluation with made-up cases, and
+  nothing that counted the live ones. There is now a [goal with targets](business-goal.md) and a screen.
+- *There was no trace of a blocked action.* The demo has a fourth story for it.
+- *The parts were explained, the whole was not.* [One page](engineering.md) now covers context, harness,
+  models, data and agents, including what is not there.
+
+**What broke**
+
+- *A push failed on GitHub although only a label on the dashboard had changed.* The Worker of one test was still
+  saving its last step while the next test emptied the tables, and the two waited for each other. Postgres
+  stopped one of them. Emptying is now tried again.
+
+**Decided along the way**
+
+- A target is judged from 30 cases on. A share of a handful says nothing.
+- The screen shows money at stake and never money saved. Nobody can know the second.
+- The targets are proposals, and they were set after the made-up cases had been measured. The page says so.
+
 ## 26 December 2026: what other frameworks taught us
 
 **Goal.** Find out whether OpenClaw, NemoClaw, NanoClaw or Hermes should be the foundation.

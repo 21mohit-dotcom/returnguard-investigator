@@ -55,6 +55,20 @@ def database() -> Iterator[sa.Engine]:
 
 @pytest.fixture
 def clean(database: sa.Engine) -> sa.Engine:
+    # The Worker of an earlier test may still be saving its last step, in another order of tables.
+    for _ in range(5):
+        try:
+            _empty(database)
+            break
+        except sa.exc.OperationalError as error:
+            if "deadlock" not in str(error):
+                raise
+    else:
+        raise RuntimeError("The database could not be emptied.")
+    return database
+
+
+def _empty(database: sa.Engine) -> None:
     with database.begin() as connection:
         connection.execute(sa.text(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE"))
         # Case ids restart at 1, so old checkpoints for "case-1-round-1" have to go too.
@@ -76,7 +90,6 @@ def clean(database: sa.Engine) -> sa.Engine:
                 "VALUES ('rules-v1', 'start', 'test', 'test')"
             )
         )
-    return database
 
 
 class Api:

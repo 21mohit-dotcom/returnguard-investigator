@@ -15,6 +15,7 @@ decides anything. That is for the person at the screen.
 | Screen | What it answers |
 |---|---|
 | Cases | What needs me, and what has the Worker found and done in this case? |
+| Results | Does the Worker reach its [targets](business-goal.md) on live cases? |
 | Activity | What was blocked, what failed and recovered, what did humans decide, in all cases? |
 | Versions | Which version works, which one watches, and may it take over? |
 | Permissions | What may the Worker do at each level, and who decided that? |

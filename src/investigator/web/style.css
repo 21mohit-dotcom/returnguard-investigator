@@ -169,6 +169,12 @@ thead th, thead td { border-top: 0; }
 tbody th { font-weight: 400; }
 .versions td { font-weight: 600; }
 .versions table + p { margin-top: 8px; }
+.results td, .results th { font-variant-numeric: tabular-nums; }
+.results td b { font-size: 20px; font-weight: 600; }
+.results td[data-status="met"] { color: #1c6339; font-weight: 600; }
+.results td[data-status="missed"] { color: var(--blocked); font-weight: 600; }
+.results td[data-status="too_few"] { color: var(--soft); }
+.results tbody th small { display: block; }
 .similar { margin: 8px 0; padding-left: 18px; }
 
 .gates { margin: 10px 0 14px; }
@@ -211,6 +217,9 @@ dialog::backdrop { background: rgb(24 35 43 / 45%); }
   .case { padding: 16px 16px 60px; }
   .back { display: block; }
   .bar { padding: 10px 16px; }
+  .bar nav { flex-wrap: wrap; margin-left: -10px; }
+  .results th, .results td { padding: 7px 5px; }
+  .results td b { font-size: 16px; }
   .worker { margin-left: 0; }
   .lanes { display: none; }
   .story ol { background: none; }
