@@ -54,6 +54,8 @@ jobs:
           - { split: heldout, versions: rules-v1 rules-v2 }
           - { split: dev, versions: rules-v2 precedents-v1 }
           - { split: heldout-3, versions: rules-v2 precedents-v1 }
+          - { split: dev-links, versions: rules-v2 rings-v1 }
+          - { split: heldout-links, versions: rules-v2 rings-v1 }
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2

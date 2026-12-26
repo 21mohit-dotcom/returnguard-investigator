@@ -93,6 +93,10 @@ such cases alone, a hidden sample goes to a human, and one mistake takes the lev
 held-out cases it makes 94% right calls against 82% for `rules-v2`.
 [What that proves and what it does not](docs/precedents.md)
 
+`rings-v1` follows links between customers for three steps, and no longer blames people for using the same
+shop's phone as a fraudster. On other held-out cases, with such shops in them, it accuses 4% of honest customers
+against 18%. [More](docs/rings.md)
+
 ## Let a language model judge
 
 ```bash
@@ -217,7 +221,7 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 
 `evaluation/` holds the made-up cases, their true answers and the scoring. The Worker never sees it.
 
-More: [business goal](docs/business-goal.md) · [context, harness, models, data](docs/engineering.md) · [Fineract](docs/fineract.md) · [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [autonomy](docs/autonomy.md) · [precedents](docs/precedents.md) · [other frameworks](docs/frameworks.md) · [decisions](docs/adr) · [journal](docs/journal.md)
+More: [business goal](docs/business-goal.md) · [context, harness, models, data](docs/engineering.md) · [Fineract](docs/fineract.md) · [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [autonomy](docs/autonomy.md) · [precedents](docs/precedents.md) · [rings](docs/rings.md) · [other frameworks](docs/frameworks.md) · [decisions](docs/adr) · [journal](docs/journal.md)
 
 ## Limits of this version
 
@@ -225,7 +229,6 @@ More: [business goal](docs/business-goal.md) · [context, harness, models, data]
 - Sending a message to a customer is simulated: the approved text is written to the trace.
 - Every reviewer key has the same rights, including changing the Worker's limits.
 - ReturnGuard's amounts are in Brazilian reais. They are converted at a fixed demo rate of ₹16.
-- Links between customers are followed for one step, so a chain is found only pair by pair.
 - The targets on the *Results* screen are proposals. A business has to set its own.
 - The evaluation runs without ReturnGuard and Fineract, so it does not show yet what they add.
 - The rules use records from ReturnGuard and Fineract to find conflicts and confirmed fraud. They do
@@ -235,3 +238,8 @@ More: [business goal](docs/business-goal.md) · [context, harness, models, data]
 ## What comes next
 
 1. Finish measuring the language-model versions. They have to beat the rules, through the same gates.
+
+## Licence
+
+Copyright 2026 Mohit Sharma. Licensed under the [Apache License 2.0](LICENSE). The IBM Plex fonts of the dashboard
+have [their own licence](src/investigator/web/fonts/LICENSE.txt).

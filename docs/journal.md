@@ -2,6 +2,30 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 26 December 2026: links over several steps
+
+**Goal.** Find rings whose members do not share anything with a caught fraudster directly.
+[How it works](rings.md)
+
+**What we learnt**
+
+- *A perfect score hid a mistake.* `rules-v2` accused none of the honest held-out customers. The new cases include
+  shops where everyone pays on the shopkeeper's phone, and there it accused every one of them. The test had not
+  contained the situation, so the score could not show it.
+- *A chain is weaker than a link.* It counts as fraud only with a high score. Otherwise an honest person would be
+  accused because of a friend of a friend.
+
+**What broke**
+
+- *A fingerprint had a gap.* `precedents-v1` calls the rules of `rules-v2`, but its fingerprint did not cover
+  them. A change there would have gone unnoticed. Versions now name what they build on. Both comparisons of
+  `precedents-v1` were run again for the new fingerprint, and no number changed.
+
+**Checked by**
+
+- `heldout-links`, run once after the design was committed: 72% right calls against 63%, and 4% of honest
+  customers accused against 18%.
+
 ## 26 December 2026: reading the assignment again, line by line
 
 **Goal.** Compare everything that was asked for with what is there.

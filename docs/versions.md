@@ -87,6 +87,12 @@ had been committed. `heldout-2`, with a new seed, is waiting for the next versio
 `precedents-v1` is `rules-v2` plus what humans decided in similar cases. On `heldout-3` it makes 94% right
 calls against 82%, and questions half as many honest customers. [How it works](precedents.md)
 
+## The third challenger
+
+`rings-v1` is `rules-v2` with a longer look at links. The new test cases that it needed showed a fault of
+`rules-v2` that nobody had seen: it accuses the customers of a shop whose phone a fraudster once used.
+[Results](rings.md)
+
 ## What is missing
 
 - The Worker does not write new versions itself. A person does.

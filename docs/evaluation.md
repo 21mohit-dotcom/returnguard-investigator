@@ -29,7 +29,9 @@ leave the case to a human. A lucky guess counts as wrong.
 **The sets.** `dev` is for building and tuning. `heldout` is for the final comparison of two Worker
 versions. It was run once, to decide on `rules-v2` ([results](versions.md#the-first-challenger)), so it
 is used up. `heldout-2` is for the first [language-model version](language-model.md), and has not been
-run. `heldout-3` was run once, for [`precedents-v1`](precedents.md). `past` holds 360 cases that both versions
+run. `heldout-3` was run once, for [`precedents-v1`](precedents.md).
+`dev-links` and `heldout-links` have [three more kinds of case](rings.md) and were made for `rings-v1`. The second
+was run once. `past` holds 360 cases that both versions
 have behind them in a comparison where one of them learns from the past.
 
 **Keeping the answers away.** The Worker's code does not import the evaluation, its Docker image does

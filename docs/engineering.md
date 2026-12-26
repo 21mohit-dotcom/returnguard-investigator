@@ -66,7 +66,7 @@ needs no model at all. [More](language-model.md)
 |---|---|---|
 | Structured | `events`, `cases` | the queue, history, amounts |
 | Documents | `evidence.payload` (JSON), customers' texts | records from other systems, exactly as they came |
-| Relationships | `entity_links` | who shares a device, address or payout account |
+| Relationships | `entity_links` | who shares a device, address or payout account, and [chains](rings.md) of up to three steps |
 | Vectors | `case_vectors` (pgvector) | similar past cases |
 | Execution history | `traces`, `actions`, DBOS checkpoints | recovery, audit, and the numbers on the Results screen |
 
@@ -74,8 +74,9 @@ They work together in one investigation: an event brings a customer, the links l
 closed case says fraud, and the trace shows how that was found. Because it is one database, all of it is
 saved in one transaction.
 
-**Limits.** Relationships are followed for one step. A ring in which A and B share a phone, and B and C a
-payout account, is found only pair by pair. There are no long documents, so there is no document search.
+**Limits.** Links are looked up with a few ordinary queries for each case. Finding whole communities in millions of
+customers would need a graph database or a nightly job. There are no long documents, so there is no document
+search.
 
 ## Several agents: where it adds value
 

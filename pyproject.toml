@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Autonomous Risk Investigation Worker with permission checks, cited evidence and crash recovery"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
+license = "Apache-2.0"
 dependencies = [
     "alembic>=1.14",
     "dbos>=3.9,<4",
