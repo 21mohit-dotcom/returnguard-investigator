@@ -10,7 +10,10 @@ const SHARED = { device: "device", address: "address", payout_account: "payout a
 // The made-up customers are called "bina-4c3784" and their transactions "txn-bina-4c3784".
 export function nameOf(id) {
   const demo = /^(?:txn-)?([a-z]+)(?:-\d+)?-[0-9a-f]{6}$/.exec(id);
-  return demo ? capital(demo[1]) : id;
+  if (demo) return capital(demo[1]);
+  // Names stay in ReturnGuard. Its customers arrive here as "rg-1107".
+  const returnGuard = /^rg-(\d+)$/.exec(id);
+  return returnGuard ? `Customer ${returnGuard[1]}` : id;
 }
 
 export const kindOf = (c) => (c.source === "returnguard" ? "return" : "transfer");
@@ -33,8 +36,8 @@ const PLAIN = {
   },
   get_customer_history({ earlier_events, earlier_exposure_inr, confirmed_fraud }) {
     const before = earlier_events
-      ? `${earlier_events} other ${earlier_events === 1 ? "transaction" : "transactions"} in the last 90 days, worth ${money(earlier_exposure_inr)}.`
-      : "No other transactions in the last 90 days.";
+      ? `${earlier_events} other ${earlier_events === 1 ? "transaction" : "transactions"} reported here in the last 90 days, worth ${money(earlier_exposure_inr)}.`
+      : "No other transaction reported here in the last 90 days.";
     return `${before} ${confirmed_fraud ? "This customer has committed fraud before, confirmed by a person." : "No confirmed fraud by this customer."}`;
   },
   find_linked_customers({ shared, customers, confirmed_fraud }) {
@@ -48,6 +51,25 @@ const PLAIN = {
     const many = `${in_24_hours} ${in_24_hours === 1 ? "transaction" : "transactions"} in 24 hours, ${just_under_limit} of them just under ${money(limit_inr)}.`;
     return newcomers.length ? `${many} ${people(newcomers)} recently started using the same payout account.` : many;
   },
+  get_returnguard_record({ found, record }) {
+    if (!found) return "ReturnGuard has no record of this return.";
+    const n = record.earlier_returns;
+    const vague = record.earlier_vague_reasons;
+    const before = n === null
+      ? "ReturnGuard has no history for this customer."
+      : n === 0
+        ? "It is this customer's first return."
+        : `Before this, the customer returned ${n} ${n === 1 ? "order" : "orders"} worth ${money(record.earlier_refunds_inr)}${vague ? `, ${n === 1 ? "" : `${vague} of them `}with a vague reason` : ""}.`;
+    const item = !record.inspection_result
+      ? " The item has not been inspected."
+      : record.inspection_result === "not_received"
+        ? " The item never reached the warehouse."
+        : ` The inspection of the item says: ${record.inspection_result.replaceAll("_", " ")}.`;
+    const fraud = record.confirmed_fraud_cases
+      ? ` ReturnGuard's analysts have confirmed fraud by this customer ${record.confirmed_fraud_cases === 1 ? "once" : `${record.confirmed_fraud_cases} times`}.`
+      : " ReturnGuard's analysts have not confirmed fraud by this customer.";
+    return before + item + fraud;
+  },
   find_similar_cases({ cases }) {
     if (!cases.length) return "No similar case has been closed yet.";
     const fraud = cases.filter((c) => c.outcome === "fraud").length;
@@ -55,7 +77,16 @@ const PLAIN = {
   },
 };
 
-export const plain = (e) => (e.trust === "trusted_data" && PLAIN[e.source_tool]?.(e.payload)) || e.summary;
+// ReturnGuard sends no device, address or payout account, so an empty answer proves nothing there.
+const linksUnknown = (e) =>
+  e.source_tool === "find_linked_customers" && e.source_ref.startsWith("customers/rg-") && !e.payload.customers.length;
+
+export function plain(e) {
+  if (e.trust !== "trusted_data") return e.summary;
+  if (linksUnknown(e))
+    return "ReturnGuard sends no device, address or payout account, so links to other customers could not be checked.";
+  return PLAIN[e.source_tool]?.(e.payload) || e.summary;
+}
 
 // Rule-based versions quote a record's summary as a fact. A model writes its own sentence, and
 // that is shown as it is.
@@ -72,7 +103,7 @@ export function headline(c) {
   const reply = c.evidence.findLast((e) => e.source_tool === "customer_reply");
   if (links?.confirmed_fraud.length)
     return `Same ${sharedWith(links)} as ${people(links.confirmed_fraud)}, a confirmed fraud`;
-  if (last("get_customer_history")?.confirmed_fraud) return "This customer has committed fraud before";
+  if (last("get_customer_history")?.confirmed_fraud || last("get_returnguard_record")?.confirmed_fraud) return "This customer has committed fraud before";
   if (pattern?.just_under_limit > 2)
     return `${pattern.just_under_limit} transfers just under ${money(pattern.limit_inr)} in one day`;
   if (reply) return "The customer has replied, but nobody has checked the answer";
@@ -92,7 +123,7 @@ export function reasonFor(rationale, c, evidence) {
   const score = c.risk_score >= HIGH ? "The risk score is high" : "The risk score is not high";
   if (links?.customers.length)
     return `${score}, and the ${sharedWith(links)} is shared with ${people(links.customers)}. That can be fraud, or for example a family.`;
-  return c.risk_score >= HIGH ? "The risk score is high, but the records show nothing wrong." : rationale;
+  return c.risk_score >= HIGH ? "The risk score is high, but no record links this customer to fraud." : rationale;
 }
 
 export const verdictOf = (c) => {

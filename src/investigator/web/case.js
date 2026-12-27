@@ -25,7 +25,8 @@ export async function show(main, caseId, work) {
   const shared = Math.max(0, ...file.evidence.map((e) => e.round));
 
   const [top, history, records] = ["top", "history", "records"].map((n) => holder.querySelector(`[data-zone="${n}"]`));
-  draw(top, "head", [c.state, c.risk_score], () => head(c));
+  const link = file.returnguard_link;
+  draw(top, "head", [c.state, c.risk_score, link], () => head(c, link));
   draw(top, "steps", [c.state, pending?.id, file.trace.length], () => steps(file, proposal));
   const checking = work.cases.some((x) => x.id === caseId && x.check_waiting);
   draw(top, "decision", [c.state, pending?.id, checking, next?.id], () => decision(file, pending, proposal, checking, next));
@@ -51,7 +52,7 @@ function skeleton() {
   return el("article", {}, el("div", { "data-zone": "top" }), box("history"), box("records"));
 }
 
-function head(c) {
+function head(c, link) {
   return [
     el("a", { class: "back", href: "#/work" }, "← All cases"),
     el("h1", {}, `${nameOf(c.customer_id)}, ${money(c.exposure_inr)} ${kindOf(c)}`),
@@ -59,8 +60,9 @@ function head(c) {
       "p",
       { class: "lead" },
       `Reported ${day(c.opened_at)} with risk score ${c.risk_score} of 100. `,
-      el("span", { class: "id" }, c.transaction_id),
+      el("span", { class: "id" }, link ? `return ${c.transaction_id}` : c.transaction_id),
     ),
+    link && el("p", { class: "origin" }, "ReturnGuard put this return on hold. ", el("a", { href: link }, "See it in ReturnGuard")),
   ];
 }
 
@@ -201,7 +203,7 @@ function question(title, reason, agree, others, after, quote) {
   );
 }
 
-function nothingToDo({ case: c, trace }, next) {
+function nothingToDo({ case: c, trace, returnguard_link: link }, next) {
   const last = trace.findLast((l) => l.actor === "human" && l.detail.reason !== undefined && l.kind === "transition");
   const approved = trace.findLast((l) => l.kind === "approval_decided" && l.detail.note);
   const reason = last?.detail.reason ?? approved?.detail.note;
@@ -219,6 +221,8 @@ function nothingToDo({ case: c, trace }, next) {
     { class: "settled", "data-state": c.state },
     el("h2", {}, say[0]),
     say[1] && el("p", {}, say[1]),
+    link && c.closed_at &&
+      el("p", {}, "The refund itself is decided in ReturnGuard. ", el("a", { href: link }, "Decide the refund")),
     next
       ? el("a", { class: "button", href: `#/case/${next.id}` }, `Next: ${nameOf(next.customer_id)}, ${money(next.exposure_inr)}`)
       : el("a", { class: "button", href: "#/work" }, "Back to all cases"),

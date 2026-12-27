@@ -7,6 +7,7 @@ import { ago, draw, el, updateAges } from "./dom.js";
 import * as list from "./list.js";
 import * as permissions from "./permissions.js";
 import * as results from "./results.js";
+import * as oneReturn from "./return.js";
 import * as versions from "./versions.js";
 
 const EVERY = 2000;
@@ -29,13 +30,14 @@ let turn = 0;
 function route() {
   const [, screen = "work", rest] = location.hash.split("/");
   if (screen === "case") return { screen: "work", caseId: Number(rest), key: "case" };
+  if (screen === "return") return { screen: "work", returnId: rest, key: "return" };
   return { screen, rest, key: screen };
 }
 
 export async function refresh() {
   if (!hasKey()) return signIn();
   const mine = ++turn;
-  const { screen, rest, caseId, key } = route();
+  const { screen, rest, caseId, returnId, key } = route();
   if (key !== shown) {
     main.replaceChildren();
     shown = key;
@@ -48,6 +50,7 @@ export async function refresh() {
     else if (screen === "results") await results.show(main);
     else if (screen === "versions") await versions.show(main);
     else if (screen === "permissions") await permissions.show(main);
+    else if (returnId) await oneReturn.show(main, returnId);
     else if (caseId) await oneCase.show(main, caseId, data);
     else list.show(main, data);
     updateAges(main, data.now);

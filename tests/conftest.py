@@ -31,7 +31,7 @@ REVIEWER = {"X-Reviewer-Key": "local-reviewer-key"}
 SENDER = {"X-Event-Key": "local-event-key"}
 TABLES = (
     "traces, approvals, actions, claims, evidence, events, cases, entity_links, worker_settings, "
-    "judgements, releases, comparisons, quality_checks, case_vectors"
+    "judgements, releases, comparisons, quality_checks, case_vectors, requested_returns"
 )
 
 

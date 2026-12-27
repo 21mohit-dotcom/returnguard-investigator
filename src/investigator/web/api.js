@@ -30,7 +30,7 @@ async function request(path, options = {}) {
 }
 
 export const get = (path) => request(path);
-export const post = (path, body) =>
+export const post = (path, body = {}) =>
   request(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

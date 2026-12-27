@@ -13,6 +13,7 @@ comparisons      measured results of a challenger against the champion
 judgements       what each version made of each case, including the one that only watches
 case_vectors     what a case looked like, as numbers, to find similar ones
 quality_checks   which cases the Worker cleared alone a human looks at, and what they found
+requested_returns  held returns a reviewer wants investigated next
 traces           append-only log of everything that happened to a case
 """
 
@@ -270,6 +271,16 @@ class QualityCheck(Base):
     checked_by: Mapped[str | None] = mapped_column(String(64))
     checked_at: Mapped[datetime | None]
     note: Mapped[str | None] = mapped_column(Text)
+
+
+class RequestedReturn(Base):
+    __tablename__ = "requested_returns"
+    __table_args__ = (CheckConstraint("problem IN ('not_held','low_score')", name="problem"),)
+
+    return_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    requested_by: Mapped[str] = mapped_column(String(64))
+    requested_at: Mapped[datetime] = _now()
+    problem: Mapped[str | None] = mapped_column(String(16))  # why there will be no case
 
 
 class Trace(Base):

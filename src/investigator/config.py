@@ -73,6 +73,8 @@ class FeedSettings(_Settings):
     feed_seconds: float = 300
     # New cases per round, so that a long queue does not arrive all at once.
     feed_batch: int = 10
+    # How often to look for a return that a reviewer has asked for.
+    feed_request_seconds: float = 3
 
 
 class ApiSettings(_Settings):
@@ -83,6 +85,8 @@ class ApiSettings(_Settings):
     event_api_key: str = "local-event-key"
     # key -> reviewer name. Every human decision is stored with this name.
     reviewer_keys: dict[str, str] = {"local-reviewer-key": "local-reviewer"}
+    # ReturnGuard's own website, for the link back to a held return. Empty: no link.
+    returnguard_web_url: str = "https://return-risk-analyser.vercel.app"
     # ReturnGuard calls 41 and above medium risk. Below it, the event is stored without a case.
     min_score_to_investigate: int = 41
     # A challenger must have judged this many live cases in shadow before it can be promoted.

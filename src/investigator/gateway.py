@@ -11,6 +11,7 @@ import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import lru_cache
+from itertools import count
 from typing import Annotated, Any
 
 import httpx2 as httpx
@@ -118,6 +119,17 @@ class ReturnGuard:
             for item in (found or {"items": []})["items"]
             if item["refund_amount"] > 0
         ]
+
+    def held_return(self, return_id: str) -> EventIn | None:
+        """One of them. ReturnGuard cannot be asked for it, so this looks through its queue."""
+        for page in count(1):
+            held = self.held_returns(page)
+            if not held:
+                return None
+            for event in held:
+                if event.transaction_id == return_id:
+                    return event
+        raise AssertionError("unreachable")
 
 
 def _utc(text: str) -> datetime:
@@ -249,6 +261,10 @@ class ReturnReply(BaseModel):
     record: ReturnRecord | None
 
 
+class HeldReply(BaseModel):
+    held: EventIn | None
+
+
 class TransferReply(BaseModel):
     record: TransferRecord | None
 
@@ -270,6 +286,13 @@ def get_held_returns(
     source: Annotated[ReturnGuard, Depends(returnguard)], page: Annotated[int, Query(ge=1)] = 1
 ) -> list[EventIn]:
     return source.held_returns(page)
+
+
+@app.get("/returnguard/held/{return_id}", dependencies=[Depends(caller)])
+def get_held_return(
+    return_id: str, source: Annotated[ReturnGuard, Depends(returnguard)]
+) -> HeldReply:
+    return HeldReply(held=source.held_return(return_id))
 
 
 @app.get("/fineract/transfer", dependencies=[Depends(caller)])

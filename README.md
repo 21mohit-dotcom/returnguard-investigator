@@ -119,6 +119,17 @@ uv run python scripts/demo_sources.py
 This starts a real Apache Fineract, which needs about 2 GB of memory and a minute or two the first
 time. ReturnGuard is its public demo. A feed opens cases from the returns it has put on hold.
 
+To leave Fineract out, name the parts you want:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.sources.yml up --build --detach api worker gateway feed
+```
+
+**Starting from ReturnGuard.** Every held return has a fixed address here:
+`http://localhost:8010/returnguard/<return id>`. It opens the investigation, or offers to start one at
+once. The case links back to ReturnGuard, where a human decides the refund. ReturnGuard gets a button and a
+page that lead here. [How the two fit together](docs/returnguard.md)
+
 The Worker compares what was reported with what the source has on record. If they disagree, or the
 source does not answer, a human gets the case. Example output:
 [docs/traces/sources.md](docs/traces/sources.md).

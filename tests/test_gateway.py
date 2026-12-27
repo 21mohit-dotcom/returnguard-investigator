@@ -107,6 +107,23 @@ def test_held_returns_become_events(guard: Upstream) -> None:
     assert first.occurred_at.tzinfo is not None
 
 
+def test_one_held_return_is_found_on_whatever_page_it_is(guard: Upstream) -> None:
+    queue = guard.answers["/review-queue"]
+    pages = {1: [{**queue["items"][0], "id": 1, "return_id": 1}], 2: queue["items"]}
+
+    def paged(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/review-queue"):
+            items = pages.get(int(request.url.params["page"]), [])
+            return httpx.Response(200, json={"items": items})
+        return guard._answer(request)
+
+    source = ReturnGuard(SETTINGS, httpx.MockTransport(paged))
+    found = source.held_return("8137")
+    assert found is not None
+    assert found.event_id == "review-case-121"
+    assert source.held_return("5") is None
+
+
 def test_an_expired_login_is_renewed_once(guard: Upstream) -> None:
     api = ReturnGuard(SETTINGS, guard)
     assert api.return_record("8137") is not None
@@ -169,10 +186,11 @@ def http(guard: Upstream, bank: Upstream) -> Any:
 
 
 RETURN = "/returnguard/return?transaction_id=8137"
+HELD = "/returnguard/held/8137"
 TRANSFER = "/fineract/transfer?customer_id=agent-ravi&transaction_id=TRF-2003"
 
 
-@pytest.mark.parametrize("path", [RETURN, TRANSFER, "/returnguard/held"])
+@pytest.mark.parametrize("path", [RETURN, TRANSFER, "/returnguard/held", HELD])
 def test_a_key_is_required(http: TestClient, path: str) -> None:
     assert http.get(path).status_code == 401
     assert http.get(path, headers=KEY).status_code == 200
@@ -203,7 +221,7 @@ def test_a_broken_source_is_never_reported_as_no_record(
     broken = httpx.MockTransport(answer)
     gateway.app.dependency_overrides[gateway.fineract] = lambda: Fineract(SETTINGS, broken)
     gateway.app.dependency_overrides[gateway.returnguard] = lambda: ReturnGuard(SETTINGS, broken)
-    for path in (RETURN, TRANSFER):
+    for path in (RETURN, TRANSFER, HELD):
         assert http.get(path, headers=KEY).status_code == 502
 
 

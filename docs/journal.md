@@ -2,6 +2,25 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 27 December 2026: one path through ReturnGuard and the Worker
+
+**Goal.** Somebody who looks at a held return in ReturnGuard can have it investigated, and comes back to decide the
+refund. The code stays in two repositories. ([Why](returnguard.md))
+
+**What was wrong before**
+
+- *The link had nowhere to lead.* The feed brings ten held returns every five minutes, and 355 were on hold. A return
+  that somebody picks would have waited for hours. A reviewer can now ask for one, and the last of the 355 had its
+  case after 5 seconds.
+- *An empty answer was shown as a finding.* For returns from ReturnGuard the case said "No other customer uses the same
+  device, address or payout account". ReturnGuard sends none of the three, so nothing had been checked. The case now
+  says that. The decision did not depend on it.
+- *The way back lost the login.* "See it in ReturnGuard" opened a new tab, and ReturnGuard keeps its login per tab.
+  Both directions now stay in the same tab.
+
+**Checked by** walking the whole path in a browser against the real ReturnGuard: held return, investigation, decision,
+back to the refund. Also with the Worker switched off, when ReturnGuard offers no link that leads nowhere.
+
 ## 26 December 2026: the first run on another computer
 
 **Goal.** Run everything with Docker on a Windows laptop and work through the live cases on the dashboard.

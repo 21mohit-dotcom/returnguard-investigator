@@ -8,8 +8,8 @@ import httpx2 as httpx
 import pytest
 import sqlalchemy as sa
 
-from investigator.feed import poll
-from tests.conftest import SENDER, Api, kinds
+from investigator.feed import fetch_requested, poll
+from tests.conftest import REVIEWER, SENDER, Api, kinds
 from tests.fake_gateway import TRANSFER, Gateway
 
 RETURN = {
@@ -157,3 +157,69 @@ def test_the_feed_opens_each_held_return_once(api: Api, clean: sa.Engine) -> Non
     assert poll(*clients, set(), batch=9) == 0, "a restarted feed opens nothing twice"
     with clean.connect() as connection:
         assert connection.scalar(sa.text("SELECT count(*) FROM cases")) == 3
+
+
+# ---------- from ReturnGuard to the case, and back ----------
+
+
+def handoff_clients(api: Api, held: dict[str, Any]) -> tuple[httpx.Client, httpx.Client]:
+    def gateway(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"held": held.get(request.url.path.rsplit("/", 1)[1])})
+
+    def forward(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content) if request.content else None
+        reply = api.http.request(request.method, request.url.path, json=body, headers=SENDER)
+        return httpx.Response(reply.status_code, content=reply.content)
+
+    return (
+        httpx.Client(base_url="http://gateway", transport=httpx.MockTransport(gateway)),
+        httpx.Client(base_url="http://api", transport=httpx.MockTransport(forward)),
+    )
+
+
+def look(api: Api, return_id: str) -> dict[str, Any]:
+    reply = api.http.get(f"/returns/{return_id}", headers=REVIEWER)
+    assert reply.status_code == 200, reply.text
+    found: dict[str, Any] = reply.json()
+    return found
+
+
+def test_a_reviewer_can_have_a_held_return_investigated_at_once(api: Api) -> None:
+    address = api.http.get("/returnguard/8137", follow_redirects=False)
+    assert address.headers["location"] == "/dashboard/#/return/8137"
+    assert look(api, "8137")["case_id"] is None
+
+    event = api.event(event_id="review-case-121", transaction_id="8137")
+    clients = handoff_clients(api, {"8137": event})
+    fetch_requested(*clients)
+    assert look(api, "8137")["case_id"] is None, "nobody has asked for it yet"
+
+    assert api.post("/returns/8137/investigate").status_code == 202
+    fetch_requested(*clients)
+    case_id = look(api, "8137")["case_id"]
+    link = api.file(case_id)["returnguard_link"]
+    assert link == "https://return-risk-analyser.vercel.app/queue?case=121"
+    assert api.http.get("/returns/requested", headers=SENDER).json() == []
+
+
+@pytest.mark.parametrize(("score", "problem"), [(None, "not_held"), (10, "low_score")])
+def test_a_return_that_gets_no_case_says_why(api: Api, score: int | None, problem: str) -> None:
+    held = {} if score is None else {"5": api.event(transaction_id="5", risk_score=score)}
+    api.post("/returns/5/investigate")
+    fetch_requested(*handoff_clients(api, held))
+    assert look(api, "5")["problem"] == problem
+    assert api.http.get("/returns/requested", headers=SENDER).json() == []
+    assert api.post("/returns/5/investigate").json()["problem"] is None, "it can be tried again"
+
+
+def test_the_handoff_needs_the_right_key(api: Api) -> None:
+    assert api.http.get("/returns/8137").status_code == 401
+    assert api.http.post("/returns/8137/investigate", headers=SENDER).status_code == 401
+    assert api.http.get("/returns/requested", headers=REVIEWER).status_code == 401
+    assert api.http.get("/returnguard/..%2Fx", follow_redirects=False).status_code == 404
+    assert api.http.get("/returnguard/abc", follow_redirects=False).status_code == 422
+
+
+def test_only_returns_from_the_real_queue_link_back(api: Api) -> None:
+    for changes in ({"source": "agent_transfers", "event_id": "review-case-1"}, {"event_id": "x"}):
+        assert api.file(api.send(**changes))["returnguard_link"] is None

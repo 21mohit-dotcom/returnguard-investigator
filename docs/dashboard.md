@@ -52,6 +52,12 @@ follows these rules:
 
 The sentences are made from the records in `web/plain.js`. They add nothing: the record is one click away.
 
+## Coming from ReturnGuard
+
+A reviewer who opens a held return from ReturnGuard lands on its case, or on one button that starts the
+investigation. The first line of the case says that ReturnGuard put the return on hold, and links back.
+[How the two fit together](returnguard.md)
+
 ## See it recover
 
 ```bash

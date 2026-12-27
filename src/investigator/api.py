@@ -8,18 +8,18 @@ import hmac
 from collections.abc import Awaitable, Callable, Iterator
 from decimal import Decimal
 from functools import lru_cache
-from pathlib import Path
+from pathlib import Path as FilePath
 from typing import Annotated, Any, Literal
 
 from dbos import DBOSClient
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine, create_engine, func, select, text
 from sqlalchemy.orm import Session
 
-from investigator import autonomy, dashboard, intake, outcomes, release, review
+from investigator import autonomy, dashboard, handoff, intake, outcomes, release, review
 from investigator.case_file import CaseNotFoundError
 from investigator.config import api_settings
 from investigator.intake import Enqueue, EventIn
@@ -76,6 +76,7 @@ def event_sender(x_event_key: Annotated[str, Header()] = "") -> None:
 Db = Annotated[Session, Depends(transaction, scope="function")]
 Queue = Annotated[Enqueue, Depends(enqueue_function)]
 Reviewer = Annotated[str, Depends(reviewer)]
+ReturnId = Annotated[str, Path(pattern=r"^[0-9]{1,9}$")]
 
 
 @app.exception_handler(CaseNotFoundError)
@@ -137,6 +138,10 @@ class PromoteIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
+class ProblemIn(BaseModel):
+    problem: handoff.Problem
+
+
 class RollbackIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
@@ -162,6 +167,39 @@ def post_event(event: EventIn, db: Db, enqueue: Queue, response: Response) -> In
 def post_reply(case_id: int, body: ReplyIn, db: Db, enqueue: Queue) -> dict[str, str]:
     intake.receive_reply(db, case_id, body.text, enqueue)
     return {"status": "investigating"}
+
+
+# ---------- from ReturnGuard to the investigation of one of its returns ----------
+
+
+@app.get("/returnguard/{return_id}", include_in_schema=False)
+def open_return(return_id: ReturnId) -> RedirectResponse:
+    """The address that ReturnGuard links to. It stays the same if the dashboard changes."""
+    return RedirectResponse(f"/dashboard/#/return/{return_id}")
+
+
+@app.get("/returns/requested", dependencies=[Depends(event_sender)])
+def get_requested_returns(db: Db) -> list[str]:
+    """For the feed: the returns it should fetch before all others."""
+    return handoff.waiting(db)
+
+
+@app.get("/returns/{return_id}")
+def get_return(return_id: ReturnId, db: Db, _: Reviewer) -> dict[str, Any]:
+    return handoff.status(db, return_id)
+
+
+@app.post("/returns/{return_id}/investigate", status_code=202)
+def post_investigate(return_id: ReturnId, db: Db, who: Reviewer) -> dict[str, Any]:
+    """Ask for a return that has no case yet."""
+    handoff.request(db, return_id, who)
+    return handoff.status(db, return_id)
+
+
+@app.post("/returns/{return_id}/problem", dependencies=[Depends(event_sender)], status_code=204)
+def post_problem(return_id: ReturnId, body: ProblemIn, db: Db) -> None:
+    """The feed could not bring it in."""
+    handoff.report_problem(db, return_id, body.problem)
 
 
 # ---------- what reviewers see and decide ----------
@@ -195,7 +233,8 @@ def get_case(case_id: int, db: Db, _: Reviewer) -> dict[str, Any]:
         name: [_row(r) for r in db.scalars(select(m).where(m.case_id == case_id).order_by(m.id))]
         for name, m in sections.items()
     }
-    return {"case": _row(case), **file}
+    web = api_settings().returnguard_web_url
+    return {"case": _row(case), "returnguard_link": handoff.link_back(db, case, web), **file}
 
 
 @app.get("/approvals")
@@ -382,4 +421,4 @@ def home() -> RedirectResponse:
     return RedirectResponse("/dashboard/")
 
 
-app.mount("/dashboard", StaticFiles(directory=Path(__file__).parent / "web", html=True))
+app.mount("/dashboard", StaticFiles(directory=FilePath(__file__).parent / "web", html=True))

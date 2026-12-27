@@ -62,6 +62,11 @@ services:
     depends_on:
       setup: { condition: service_completed_successfully }
 
+  api:
+    environment:
+      # Where "See it in ReturnGuard" leads. For a local ReturnGuard: http://localhost:5173
+      INVESTIGATOR_RETURNGUARD_WEB_URL: ${RETURNGUARD_WEB_URL-https://return-risk-analyser.vercel.app}
+
   worker:
     environment:
       INVESTIGATOR_GATEWAY_URL: http://gateway:8000
