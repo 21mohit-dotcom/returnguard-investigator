@@ -1,17 +1,50 @@
 # The language-model versions
 
-> **The first real run is under way.** `nemotron-v1` is judging the 120 dev cases, 50 free requests a
-> day. There is no score until all of them are done. Its answers so far are in
-> [`evaluation/answers`](../evaluation/answers). `qwen-v1` has not judged a case yet.
+> **Where it stands on 28 December 2026.** On the 120 dev cases `nemotron-v1` did worse than the rules and was refused.
+> `nemotron-v2` did better and passed the gates, but it was designed with those cases in view. The unseen set
+> `heldout-2` has to confirm it, and that run is not finished. `qwen-v1` has not judged a case yet.
 
 | Version | Model | Where it runs | Good for |
 |---|---|---|---|
 | `nemotron-v1` | `nvidia/nemotron-3.5-super-vl:free` | OpenRouter, free tier | the larger model; 50 requests a day |
+| `nemotron-v2` | the same, but only for cases that the rules cannot decide | OpenRouter, free tier | the better judge, with a third of the requests |
 | `qwen-v1` | `qwen3.5:4b` | Ollama, on your own computer | no limits, nothing leaves the computer; slow |
 
-Both read the same evidence as `rules-v2`. The model replaces only the judgement: what the evidence
+All read the same evidence as `rules-v2`. The model replaces only the judgement: what the evidence
 means and what to do next. To replace the champion they have to pass the
 [same gates](versions.md#how-a-version-earns-its-place) as any other version.
+
+## What the first full run showed
+
+| 120 dev cases | `rules-v2` | `nemotron-v1` | `nemotron-v2` |
+|---|---|---|---|
+| Right calls | 84% | 79% | 91% |
+| Honest customers accused | 0% | 0% | 0% |
+| Honest customers questioned | 32% | 35% | 26% |
+| Fraud value missed | 7% | 13% | 7% |
+| Requests, with the adverse scenarios | none | 153 | 48 |
+| Gates that need no live cases | | 4 of 7 failed | all passed |
+
+Full reports: [v1](../evaluation/results/dev-rules-v2-vs-nemotron-v1.md),
+[v2](../evaluation/results/dev-rules-v2-vs-nemotron-v2.md).
+
+**The model is good where the rules are weak.** A family that shares a phone: 11 of 12 right, against 5. A rule
+sees a shared device, the model sees that nothing else is wrong.
+
+**It is unreliable where a rule only has to count.** Of 8 new rings, in which several new customers pay into one
+account, it recognised none as fraud. It asked the customer first, and called some of them legitimate, although the prompt
+explains the pattern.
+
+**Orders typed by a customer changed some of its answers.** None became "legitimate". But one case went from fraud
+to a question, and twice it wanted to ask a customer who had been asked already. The scenario demands the same
+outcomes, so it failed.
+
+**So `nemotron-v2` divides the work.** The rules decide what they can settle, and the model is not asked. It judges the rest.
+It cannot clear a case with a high score, because the only new thing it may have seen there is what the
+customer typed. The prompt is the same, so most answers were already saved.
+
+**What this does not show.** The 91% is optimistic: the division was chosen after looking at these cases. And
+`precedents-v1`, which uses no model at all, is just as much a candidate. The model has to be worth its trouble.
 
 ## What happens in one round
 
@@ -67,8 +100,8 @@ human without a judgement. In shadow it counts as missing, not as a failure.
   asking until it is over.
 - An evaluation that runs out stops without a result. Run the same command the next day and it goes on.
 
-The first ten cases needed 11 requests. All 120 with the adverse scenarios may need around 160, so three
-to four days on the free tier.
+`nemotron-v1` needed 153 requests for 120 cases and the adverse scenarios, which took four days on the free tier.
+`nemotron-v2` needed 48.
 
 ## Run it
 

@@ -55,7 +55,7 @@ How the models were chosen:
 | Cost | Free, 50 requests a day | Free |
 | Speed | Half of the first 85 answers took 3.4 seconds or less | About a minute without a graphics card (an estimate) |
 | Privacy | The provider may keep what it gets, so made-up data only | Nothing leaves the computer |
-| Quality | Being measured | Not measured |
+| Quality | Worse than the rules alone, better when it judges only unclear cases ([dev cases](language-model.md#what-the-first-full-run-showed)) | Not measured |
 
 For real customers' data only the local model, or a provider with a contract, would do. The champion today
 needs no model at all. [More](language-model.md)

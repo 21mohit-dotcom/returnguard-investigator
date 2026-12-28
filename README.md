@@ -11,7 +11,9 @@ ReturnGuard gives a transaction a risk score, and this Worker finds out what is 
 > approvals, follow-up and crash recovery work and are tested. The Worker reads records from
 > ReturnGuard and Apache Fineract, and cannot write to either. New versions run in shadow, are
 > measured against the current one, and need a human to be promoted. It learns from cases that humans
-> closed, and can earn the right to clear small cases alone. The first language-model version is being measured, within the limits of a free plan.
+> closed, and can earn the right to clear small cases alone. A language model that judges
+> everything did worse than the rules. One that judges only what the rules leave open did better on the test cases it was
+> built with, and is now being measured on unseen ones.
 > See [what comes next](#what-comes-next).
 
 ## What the Worker can never do
@@ -103,7 +105,9 @@ against 18%. [More](docs/rings.md)
 uv run python -m evaluation.rehearsal     # with stand-in answers, no key and no model needed
 ```
 
-Two versions use a free language model, one through OpenRouter and one on your own computer with
+On 120 dev cases, `nemotron-v1`, which judges everything, makes 79% right calls against 84% for `rules-v2`, and is
+refused. `nemotron-v2` asks the model only where the rules cannot decide, and makes 91%. It was designed
+with those cases in view, so the unseen `heldout-2` set has to confirm it. A third version runs on your own computer with
 Ollama. The model only weighs the evidence. It has no tools, and code checks its citations and numbers.
 Answers are saved, so a run that hits a daily limit goes on the next day.
 [How it works and how to run it](docs/language-model.md)
@@ -248,7 +252,7 @@ More: [business goal](docs/business-goal.md) · [context, harness, models, data]
 
 ## What comes next
 
-1. Finish measuring the language-model versions. They have to beat the rules, through the same gates.
+1. Confirm `nemotron-v2` on the unseen cases. The free plan allows 50 requests a day, so it takes about two days.
 
 ## Licence
 

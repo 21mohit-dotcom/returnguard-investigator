@@ -24,6 +24,7 @@ from investigator.patterns import assess_with_patterns
 from investigator.policy import Tier
 from investigator.precedents import assess_with_precedents
 from investigator.rings import assess_with_rings
+from investigator.second_opinion import rules_then
 
 # Free on OpenRouter in December 2026. Free models come and go: when this one goes, its saved
 # answers still show what it did, and a new version names a new model.
@@ -124,6 +125,14 @@ VERSIONS: dict[str, Version] = {
                 model=model,
             )
             for name, model in (("nemotron-v1", NEMOTRON), ("qwen-v1", QWEN))
+        ),
+        Version(
+            name="nemotron-v2",
+            description=f"rules-v2, and where it cannot decide, {NEMOTRON.name}.",
+            reads=(*BASIC_READS, "find_transfer_patterns"),
+            judge=rules_then(NEMOTRON),
+            model=NEMOTRON,
+            builds_on=(patterns, model_judge),
         ),
     )
 }

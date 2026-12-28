@@ -24,6 +24,7 @@ from investigator.assessment import (
 from investigator.config import WorkerSettings
 from investigator.llm import Model, ModelAnswer, ModelRequest, ModelUnavailableError, ask
 from investigator.model_judge import NEUTRAL_QUESTION, InvalidAnswerError, judge_with
+from investigator.second_opinion import rules_then
 from investigator.versions import VERSIONS
 from tests.conftest import Api, kinds, wait_until
 
@@ -354,3 +355,53 @@ def test_a_challenger_without_a_model_is_missing_not_failed(
     wait_until(lambda: live()["challenger_unavailable"] == 1)
     assert live()["challenger_failed"] == 0
     assert live()["judged_by_both"] == 0
+
+
+# ---------- rules first, the model only for unclear cases ----------
+
+
+def unclear(score: int, newcomers: int = 0, reply: bool = False) -> list[Item]:
+    transaction = {"risk_score": score, "exposure_inr": "4000.00", "reasons": []}
+    history = {"earlier_events": 0, "earlier_exposure_inr": "0", "confirmed_fraud": False}
+    links = {"shared": {"device": ["friend"]}, "customers": ["friend"], "confirmed_fraud": []}
+    patterns = {
+        "in_24_hours": 1,
+        "just_under_limit": 0,
+        "limit_inr": 5000,
+        "newcomers_on_payout_account": [f"new-{n}" for n in range(newcomers)],
+    }
+    found: dict[str, dict[str, Any]] = {
+        "get_transaction": transaction,
+        "get_customer_history": history,
+        "find_linked_customers": links,
+        "find_transfer_patterns": patterns,
+    }
+    records = [
+        Item(n, tool, "trusted_data", tool, payload)
+        for n, (tool, payload) in enumerate(found.items(), 1)
+    ]
+    return [*records, REPLY] if reply else records
+
+
+def test_the_model_is_not_asked_when_a_rule_settles_the_case() -> None:
+    result = rules_then(MODEL)(unclear(50, newcomers=4), ())
+    assert isinstance(result, Assessment)
+    assert result.recommendation is Recommendation.FRAUD
+
+
+def test_the_model_judges_what_the_rules_leave_open() -> None:
+    judge, evidence = rules_then(MODEL), unclear(50)
+    assert isinstance(judge(evidence, ()), ModelRequest)
+    result = judge(evidence, [said(recommendation="legit", rationale="A family phone.")])
+    assert isinstance(result, Assessment)
+    assert result.recommendation is Recommendation.LEGIT
+
+
+@pytest.mark.parametrize(
+    ("reply", "instead"), [(False, Recommendation.ASK_CUSTOMER), (True, Recommendation.HAND_OVER)]
+)
+def test_the_model_cannot_clear_a_high_score(reply: bool, instead: Recommendation) -> None:
+    result = rules_then(MODEL)(unclear(85, reply=reply), [said(recommendation="legit")])
+    assert isinstance(result, Assessment)
+    assert result.recommendation is instead
+    assert "would clear it" in result.rationale

@@ -2,6 +2,26 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 28 December 2026: the model lost, and what it was good for
+
+**Goal.** Finish the first full run of a language model, and decide what to do with it.
+
+**What failed.** `nemotron-v1` makes 79% right calls on the 120 dev cases, `rules-v2` 84%. It failed four gates. It
+recognised none of the 8 new rings, and orders typed by customers changed some of its answers.
+
+**What the failure showed.** The average hides two opposite results. For families that share a phone it was right 11 times
+of 12, the rules 5 times. So the question was wrong: not "model or rules", but "who judges what".
+
+**What changed.** `nemotron-v2` leaves everything to the rules that the rules can settle, and asks the model about the
+rest. The model cannot clear a case with a high score. It makes 91% right calls on the same cases, passes the
+gates, and needs a third of the requests. ([Details](language-model.md#what-the-first-full-run-showed))
+
+**A decision that saved a test.** The plan was to run `nemotron-v1` on the unseen set `heldout-2` next. That would have
+used it up for a version that had already lost. It is kept for `nemotron-v2`.
+
+**How much this proves.** Not much yet. The new version was designed after looking at the dev cases. `heldout-2` is the
+test, it is run once, and its result is kept whatever it is.
+
 ## 27 December 2026: one path through ReturnGuard and the Worker
 
 **Goal.** Somebody who looks at a held return in ReturnGuard can have it investigated, and comes back to decide the
