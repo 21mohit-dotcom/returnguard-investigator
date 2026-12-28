@@ -62,7 +62,7 @@ makes fewer right calls than the score alone, because it hands many cases to a p
 
 ## Coming from ReturnGuard
 
-Colours, font and top bar are those of ReturnGuard, and its name in the bar leads back there.
+Colours, font, top bar and the way buttons go down when pressed are those of ReturnGuard, and its name in the bar leads back there.
 
 A reviewer who opens a held return from ReturnGuard lands on its case, or on one button that starts the
 investigation. The first line of the case says that ReturnGuard put the return on hold, and links back.
