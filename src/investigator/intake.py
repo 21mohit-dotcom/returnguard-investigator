@@ -31,6 +31,11 @@ class EventIn(BaseModel):
     transaction_id: str = Field(min_length=1, max_length=64)
     customer_id: str = Field(min_length=1, max_length=64)
     exposure_inr: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    original_amount: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{3} \d{1,10}\.\d{2}$",
+        description="If not in rupees: BRL 207.46",
+    )
     risk_score: int = Field(ge=0, le=100)
     fraud_probability: float | None = Field(default=None, ge=0, le=1)
     reasons: list[str] = Field(default_factory=list, max_length=10)

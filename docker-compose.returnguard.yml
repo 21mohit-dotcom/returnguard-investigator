@@ -1,0 +1,44 @@
+# Connects the real ReturnGuard:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.returnguard.yml up --build --detach
+#
+# That is its public live demo, with the demo login from its README. Set RETURNGUARD_URL to use
+# another one, or to nothing (RETURNGUARD_URL=) to leave it out.
+name: returnguard-investigator
+
+services:
+  # Holds the logins to the other systems. Nothing else does.
+  gateway:
+    image: returnguard-investigator
+    command: ["uvicorn", "investigator.gateway:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      INVESTIGATOR_GATEWAY_KEY: local-gateway-key
+      INVESTIGATOR_RETURNGUARD_URL: ${RETURNGUARD_URL-https://returnguard-api-9bkx.onrender.com}
+      INVESTIGATOR_RETURNGUARD_USERNAME: ${RETURNGUARD_USERNAME-analyst@returnguard.dev}
+      INVESTIGATOR_RETURNGUARD_PASSWORD: ${RETURNGUARD_PASSWORD-analyst-demo-pass}
+    ports: ["127.0.0.1:8011:8000"]
+    networks: [default, inside]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  api:
+    environment:
+      # Where "See it in ReturnGuard" leads. For a local ReturnGuard: http://localhost:5173
+      INVESTIGATOR_RETURNGUARD_WEB_URL: ${RETURNGUARD_WEB_URL-https://return-risk-analyser.vercel.app}
+
+  worker:
+    environment:
+      INVESTIGATOR_GATEWAY_URL: http://gateway:8000
+      INVESTIGATOR_GATEWAY_KEY: local-gateway-key
+      INVESTIGATOR_GATEWAY_SOURCES: '["returnguard"]'
+
+  feed:
+    image: returnguard-investigator
+    command: ["python", "-m", "investigator.feed"]
+    environment:
+      INVESTIGATOR_GATEWAY_URL: http://gateway:8000
+      INVESTIGATOR_GATEWAY_KEY: local-gateway-key
+      INVESTIGATOR_API_URL: http://api:8000
+      INVESTIGATOR_EVENT_API_KEY: local-event-key
+    restart: unless-stopped
+    depends_on: [api, gateway]

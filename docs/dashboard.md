@@ -16,7 +16,7 @@ decides anything. That is for the person at the screen.
 | Screen | What it answers |
 |---|---|
 | Cases | What needs my decision, and what does the Worker say about it? |
-| Results | Does the Worker reach its [targets](business-goal.md) on live cases? |
+| Results | What does the Worker add to the score alone, and does it reach its [targets](business-goal.md) on live cases? |
 | Activity log | What was blocked, what failed and recovered, what did people decide, in all cases? |
 | Versions | Which version works, which one is on trial, and may it take over? |
 | Limits | What may the Worker do at each level, what can it never do, and who decided that? |
@@ -52,7 +52,17 @@ follows these rules:
 
 The sentences are made from the records in `web/plain.js`. They add nothing: the record is one click away.
 
+## Results
+
+The page opens with a test: the same made-up cases, judged by the score alone and by the version that works now. The numbers
+come from `evaluation/results` through `python -m evaluation.published`, and a test checks that they match. `rules-v1`
+makes fewer right calls than the score alone, because it hands many cases to a person. The page shows that too.
+
+![The Worker against the score alone](images/results.png)
+
 ## Coming from ReturnGuard
+
+Colours, font and top bar are those of ReturnGuard, and its name in the bar leads back there.
 
 A reviewer who opens a held return from ReturnGuard lands on its case, or on one button that starts the
 investigation. The first line of the case says that ReturnGuard put the return on hold, and links back.

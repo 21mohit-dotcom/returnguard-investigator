@@ -36,12 +36,13 @@ def create_roles(url: str, passwords: dict[str, str]) -> None:
             exists = connection.scalar(
                 sa.text("SELECT 1 FROM pg_roles WHERE rolname = :role"), {"role": role}
             )
-            verb = "ALTER" if exists else "CREATE"
-            raw.execute(
-                sql.SQL(
-                    verb + " ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD {}"
-                ).format(sql.Identifier(role), sql.Literal(password))
+            # A hosted database has no superuser, and only one may repeat the limits in ALTER.
+            what = (
+                "ALTER ROLE {} PASSWORD {}"
+                if exists
+                else "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD {}"
             )
+            raw.execute(sql.SQL(what).format(sql.Identifier(role), sql.Literal(password)))
     engine.dispose()
 
 

@@ -8,6 +8,7 @@ import httpx2 as httpx
 import pytest
 import sqlalchemy as sa
 
+from investigator.config import api_settings
 from investigator.feed import fetch_requested, poll
 from tests.conftest import REVIEWER, SENDER, Api, kinds
 from tests.fake_gateway import TRANSFER, Gateway
@@ -60,6 +61,15 @@ def test_each_case_asks_only_the_system_it_came_from(api: Api, gateway: Gateway)
     )
     assert [path for path, _ in gateway.asked] == ["/returnguard/return"]
     assert evidence_from(file, "get_returnguard_record")["payload"]["conflicts"] == []
+
+
+def test_a_system_that_is_not_connected_is_not_asked(
+    api: Api, gateway: Gateway, worker: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    without_fineract = worker.settings.model_copy(update={"gateway_sources": ["returnguard"]})
+    monkeypatch.setattr(worker, "settings", without_fineract)
+    api.wait_for(api.send(**EVENT, risk_score=50), "awaiting_approval")
+    assert gateway.asked == []
 
 
 def test_fraud_confirmed_in_returnguard_counts(api: Api, gateway: Gateway) -> None:
@@ -210,6 +220,52 @@ def test_a_return_that_gets_no_case_says_why(api: Api, score: int | None, proble
     assert look(api, "5")["problem"] == problem
     assert api.http.get("/returns/requested", headers=SENDER).json() == []
     assert api.post("/returns/5/investigate").json()["problem"] is None, "it can be tried again"
+
+
+def test_returnguard_sees_how_far_an_investigation_is_but_not_the_verdict(
+    api: Api, worker: Any
+) -> None:
+    case_id = api.send(transaction_id="8137", original_amount="BRL 207.46", risk_score=50)
+    api.wait_for(case_id, "awaiting_approval")
+    api.post("/returns/9/investigate")
+
+    page = "https://return-risk-analyser.vercel.app"
+    reply = api.http.get("/returnguard/progress", headers={"Origin": page})
+    assert reply.json() == {"returns": {"8137": "needs_decision", "9": "investigating"}}
+    assert reply.headers["Access-Control-Allow-Origin"] == page
+    other = api.http.get("/returnguard/progress", headers={"Origin": "https://example.org"})
+    assert "Access-Control-Allow-Origin" not in other.headers
+
+    work = api.http.get("/work", headers=REVIEWER).json()
+    assert work["cases"][0]["original_amount"] == "BRL 207.46"
+    assert api.file(case_id)["case"]["original_amount"] == "BRL 207.46"
+
+
+def test_a_demo_visitor_decides_cases_but_does_not_change_the_worker(
+    api: Api, worker: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert api.http.get("/demo").json() == {"key": ""}, "only a public copy gives a key away"
+    assert api.http.get("/work", headers={"X-Reviewer-Key": ""}).status_code == 401
+
+    public = api_settings().model_copy(update={"demo_key": "for-anybody"})
+    monkeypatch.setattr("investigator.api.api_settings", lambda: public)
+    visitor = {"X-Reviewer-Key": api.http.get("/demo").json()["key"]}
+    file = api.wait_for(api.send(risk_score=50), "awaiting_approval")
+    decision = {"decision": "rejected", "note": "something rude"}
+    path = f"/approvals/{file['approvals'][0]['id']}/decision"
+    assert api.http.post(path, json=decision, headers=visitor).status_code == 200
+    kept = json.dumps(api.file(file["case"]["id"]))
+    assert "something rude" not in kept
+    assert "demo-visitor" in kept
+
+    limits = {"enabled": False, "autonomy_level": 1, "auto_clear_max_inr": 0, "reason": "x"}
+    for path, body in (
+        ("/limits", limits),
+        ("/versions/challenger", {"version": None, "reason": "x"}),
+        ("/versions/promote", {"comparison_id": 1, "reason": "x"}),
+        ("/versions/rollback", {"reason": "x"}),
+    ):
+        assert api.http.post(path, json=body, headers=visitor).status_code == 403, path
 
 
 def test_the_handoff_needs_the_right_key(api: Api) -> None:

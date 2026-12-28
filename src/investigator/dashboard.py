@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
-from investigator import autonomy
+from investigator import autonomy, handoff
 from investigator.case_file import current_limits, current_release
 from investigator.models import (
     Action,
@@ -57,6 +57,7 @@ def work(session: Session) -> dict[str, Any]:
     ]
     checks = set(session.scalars(to_check))
     evidence = _latest_evidence(session, [row[0] for row in rows if row[0].state not in CLOSED])
+    original = handoff.original_amounts(session, [row[0].id for row in rows])
     limits = current_limits(session)
     release = current_release(session)
     champion = VERSIONS.get(release.champion)
@@ -79,6 +80,7 @@ def work(session: Session) -> dict[str, Any]:
                 "source": case.source,
                 "state": case.state,
                 "exposure_inr": case.exposure_inr,
+                "original_amount": original.get(case.id),
                 "expected_loss_inr": case.expected_loss_inr,
                 "risk_score": case.risk_score,
                 "needs_human_reason": case.needs_human_reason,

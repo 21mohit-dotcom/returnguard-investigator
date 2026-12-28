@@ -37,6 +37,17 @@ the request waits.
 Following a link must not start work, because browsers and chat apps open links by themselves. That is why
 step 2 is a button.
 
+## What both sides show
+
+- **The same number.** ReturnGuard counts in Brazilian real, the Worker in rupees at a fixed demo rate. A case shows
+  "R$207.46" as ReturnGuard does, with the rupees below it. Ranking and limits use the rupees.
+- **How far the investigation is.** ReturnGuard's pages read `GET /returnguard/progress` in the browser: being
+  investigated, waiting for the customer, needs your decision, or closed. No login is needed for it, so it never says
+  what came out.
+- **Results stay here.** *Results* shows how good the Worker's answers are. ReturnGuard's Analytics page is about
+  returns, and gets one line with a link. Otherwise the same numbers would live in two places, and the
+  Worker's quality would be mixed up with that of the score.
+
 ## What the link does not carry
 
 - **Names.** They stay in ReturnGuard. Here the customer is "Customer 1107".

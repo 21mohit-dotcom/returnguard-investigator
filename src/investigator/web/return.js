@@ -53,7 +53,7 @@ function coming(state) {
     el("p", {}, "The case opens here by itself. If ReturnGuard's free server is asleep, this takes about a minute."),
     state === "late" && [
       el("p", {}, "It is taking longer than usual. Is the connection to ReturnGuard running? This starts it:"),
-      el("code", {}, "docker compose -f docker-compose.yml -f docker-compose.sources.yml up --build --detach api worker gateway feed"),
+      el("code", {}, "docker compose -f docker-compose.yml -f docker-compose.returnguard.yml up --build --detach"),
     ],
   );
 }

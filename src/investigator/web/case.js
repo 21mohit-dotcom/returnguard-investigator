@@ -4,7 +4,7 @@ import { get, post } from "./api.js";
 import { act } from "./app.js";
 import { clock, day, draw, el, money } from "./dom.js";
 import { needsYou } from "./list.js";
-import { kindOf, nameOf, plain, plainClaim, reasonFor } from "./plain.js";
+import { amountOf, kindOf, nameOf, plain, plainClaim, reasonFor } from "./plain.js";
 import { capital, describe, OUTCOMES, SOURCES, tell } from "./words.js";
 
 export async function show(main, caseId, work) {
@@ -55,11 +55,11 @@ function skeleton() {
 function head(c, link) {
   return [
     el("a", { class: "back", href: "#/work" }, "← All cases"),
-    el("h1", {}, `${nameOf(c.customer_id)}, ${money(c.exposure_inr)} ${kindOf(c)}`),
+    el("h1", {}, `${nameOf(c.customer_id)}, ${amountOf(c)} ${kindOf(c)}`),
     el(
       "p",
       { class: "lead" },
-      `Reported ${day(c.opened_at)} with risk score ${c.risk_score} of 100. `,
+      `Reported ${day(c.opened_at)} with risk score ${c.risk_score} of 100${c.original_amount ? `, about ${money(c.exposure_inr)}` : ""}. `,
       el("span", { class: "id" }, link ? `return ${c.transaction_id}` : c.transaction_id),
     ),
     link && el("p", { class: "origin" }, "ReturnGuard put this return on hold. ", el("a", { href: link }, "See it in ReturnGuard")),
@@ -224,7 +224,7 @@ function nothingToDo({ case: c, trace, returnguard_link: link }, next) {
     link && c.closed_at &&
       el("p", {}, "The refund itself is decided in ReturnGuard. ", el("a", { href: link }, "Decide the refund")),
     next
-      ? el("a", { class: "button", href: `#/case/${next.id}` }, `Next: ${nameOf(next.customer_id)}, ${money(next.exposure_inr)}`)
+      ? el("a", { class: "button", href: `#/case/${next.id}` }, `Next: ${nameOf(next.customer_id)}, ${amountOf(next)}`)
       : el("a", { class: "button", href: "#/work" }, "Back to all cases"),
   );
 }

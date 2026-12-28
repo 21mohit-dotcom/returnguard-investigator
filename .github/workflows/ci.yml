@@ -92,7 +92,7 @@ jobs:
     name: Evidence from a real Fineract
     runs-on: ubuntu-latest
     env:
-      COMPOSE_FILE: docker-compose.yml:docker-compose.sources.yml
+      COMPOSE_FILE: docker-compose.yml:docker-compose.returnguard.yml:docker-compose.fineract.yml
       RETURNGUARD_URL: ""
     steps:
       - uses: actions/checkout@v7

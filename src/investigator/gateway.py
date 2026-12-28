@@ -111,6 +111,7 @@ class ReturnGuard:
                 transaction_id=str(item["return_id"]),
                 customer_id=f"{CUSTOMER_PREFIX}{item['customer_id']}",
                 exposure_inr=self._inr(item["refund_amount"]),
+                original_amount=f"BRL {Decimal(str(item['refund_amount'])):.2f}",
                 risk_score=item["score"],
                 reasons=item["reasons"][:10],
                 customer_note=item["reason_text"][:2000],

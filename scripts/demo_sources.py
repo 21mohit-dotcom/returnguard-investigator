@@ -5,7 +5,7 @@
     3. A transfer that Fineract has never heard of: a human has to check.
     4. A return that ReturnGuard put on hold, brought in by the feed.
 
-Needs docker-compose.sources.yml and scripts/seed_fineract.py. Without ReturnGuard, use
+Needs docker-compose.fineract.yml and scripts/seed_fineract.py. Without ReturnGuard, use
 `--fineract-only`.
 """
 

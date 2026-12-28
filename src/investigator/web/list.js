@@ -1,7 +1,7 @@
 // The start page: what needs a person, first. Everything else is below it.
 
-import { age, draw, el, money } from "./dom.js";
-import { headline, kindOf, nameOf, verdictOf } from "./plain.js";
+import { age, draw, el } from "./dom.js";
+import { amountOf, headline, kindOf, nameOf, verdictOf } from "./plain.js";
 import { ALLOWS, STATES } from "./words.js";
 
 const among = (...states) => (c) => states.includes(c.state) && !c.check_waiting;
@@ -94,7 +94,7 @@ function row(c, now) {
         "span",
         { class: "who" },
         el("b", {}, nameOf(c.customer_id)),
-        el("span", {}, `${money(c.exposure_inr)} ${kindOf(c)}`),
+        el("span", {}, `${amountOf(c)} ${kindOf(c)}`),
       ),
       el("span", { class: "why" }, why(c)),
       el(

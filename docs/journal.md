@@ -2,6 +2,25 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 28 December 2026: one product, two services
+
+**Goal.** Somebody who comes from ReturnGuard should not feel that they have left it, and should recognise their return.
+
+**What was wrong before**
+
+- *Connecting ReturnGuard broke the other cases.* The start command left Fineract out, but the Worker still asked it about every
+  agent transfer. It got no answer and correctly gave all of them to a person, so the fraud ring could not be shown.
+  The rule "no answer means a person" was right. The setup was wrong: "not connected" and "not answering" looked the
+  same. Now the Worker is told which sources exist (`INVESTIGATOR_GATEWAY_SOURCES`), and there are two Compose files.
+- *One return, two amounts.* R$207 there and ₹3,319 here. The case now shows the original.
+- *A new database schema had fewer rights.* The one-container copy empties its database at the start. After that the
+  API could not see its own tables, because a recreated `public` schema lacks the right that a new database
+  gives to everybody. It showed up only because the copy was tried with a database owner who is not a superuser.
+
+**Decided.** The Worker's results stay in the Worker, and ReturnGuard links to them. ([Why](returnguard.md#what-both-sides-show))
+
+**Not done.** The one-container copy ([hosting](hosting.md)) has run on one computer only.
+
 ## 28 December 2026: the model lost, and what it was good for
 
 **Goal.** Finish the first full run of a language model, and decide what to do with it.

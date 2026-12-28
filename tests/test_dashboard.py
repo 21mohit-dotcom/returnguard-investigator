@@ -1,11 +1,13 @@
 """The dashboard shows what is in the database, and never runs what a customer typed."""
 
+import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 import investigator
+from evaluation.published import published
 from investigator.policy import RESERVED_FOR_HUMANS
 from investigator.tools import TOOLS
 from tests.conftest import REVIEWER, SENDER, Api
@@ -35,6 +37,11 @@ def test_the_page_opens_without_a_key_and_allows_no_foreign_script(api: Api) -> 
     for file in WEB.rglob("*.*"):
         path = file.relative_to(WEB).as_posix()
         assert api.http.get(f"/dashboard/{path}").status_code == 200, path
+
+
+def test_the_results_screen_shows_the_saved_evaluation() -> None:
+    shown = json.loads((WEB / "tested.json").read_text(encoding="utf-8"))
+    assert shown == published(), "run: uv run python -m evaluation.published"
 
 
 def test_no_text_is_ever_treated_as_html() -> None:

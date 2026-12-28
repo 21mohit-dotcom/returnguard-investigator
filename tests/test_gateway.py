@@ -104,6 +104,7 @@ def test_held_returns_become_events(guard: Upstream) -> None:
     assert first.transaction_id == "8137"
     assert first.customer_id == "rg-1107"
     assert first.customer_note == "bad"
+    assert first.original_amount == "BRL 207.46", "so that a person finds it in ReturnGuard"
     assert first.occurred_at.tzinfo is not None
 
 

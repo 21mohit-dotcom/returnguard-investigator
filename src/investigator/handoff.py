@@ -13,8 +13,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from investigator.models import Case, Event, RequestedReturn
+from investigator.states import CLOSED, CaseState
 
 SOURCE = "returnguard"
+PROGRESS_SHOWN = 2000
 Problem = Literal["not_held", "low_score"]
 
 
@@ -32,6 +34,27 @@ def status(session: Session, return_id: str) -> dict[str, Any]:
         "problem": asked and asked.problem,
         "now": session.scalar(select(func.now())),
     }
+
+
+def progress(session: Session) -> dict[str, str]:
+    """For ReturnGuard's lists: how far each investigation is. Never what came out of it, because
+    whoever can open ReturnGuard's pages can read this without a login here."""
+    rows = session.execute(
+        select(Case.transaction_id, Case.state)
+        .where(Case.source == SOURCE, Case.transaction_id.regexp_match("^[0-9]+$"))
+        .order_by(Case.id.desc())
+        .limit(PROGRESS_SHOWN)
+    )
+    asked = dict.fromkeys(waiting(session), "investigating")
+    return asked | {return_id: _progress(CaseState(state)) for return_id, state in rows}
+
+
+def _progress(state: CaseState) -> str:
+    if state in CLOSED:
+        return "closed"
+    if state in (CaseState.AWAITING_APPROVAL, CaseState.NEEDS_HUMAN):
+        return "needs_decision"
+    return "waiting_for_customer" if state is CaseState.AWAITING_INFO else "investigating"
 
 
 def request(session: Session, return_id: str, reviewer: str) -> None:
@@ -60,6 +83,17 @@ def waiting(session: Session) -> list[str]:
 def report_problem(session: Session, return_id: str, problem: Problem) -> None:
     if asked := session.get(RequestedReturn, return_id):
         asked.problem = problem
+
+
+def original_amounts(session: Session, case_ids: list[int]) -> dict[int, str]:
+    """In the currency of the source, so that a person finds the same number on both sides."""
+    amount = Event.payload["original_amount"].astext
+    rows = session.execute(
+        select(Event.case_id, amount)
+        .where(Event.case_id.in_(case_ids), amount.is_not(None))
+        .order_by(Event.id)
+    )
+    return {case_id: value for case_id, value in rows}
 
 
 def link_back(session: Session, case: Case, returnguard_web_url: str) -> str | None:

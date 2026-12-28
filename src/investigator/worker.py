@@ -83,7 +83,8 @@ def start(case_id: int, round_: int) -> Plan | None:
     if release.champion_fingerprint not in (None, version.fingerprint):
         problem = f"{version.name} was changed after a human promoted it."
         return Plan(version.name, [], None, problem)
-    remote = remote_tools_for(case.source) if settings.gateway_url else []
+    connected = settings.gateway_url and case.source in settings.gateway_sources
+    remote = remote_tools_for(case.source) if connected else []
     return Plan(version.name, [*version.reads, *remote], release.challenger)
 
 

@@ -59,11 +59,29 @@ def transaction() -> Iterator[Session]:
         yield session
 
 
+DEMO_VISITOR = "demo-visitor"
+
+
 def reviewer(x_reviewer_key: Annotated[str, Header()] = "") -> str:
+    demo_key = api_settings().demo_key
+    if demo_key and hmac.compare_digest(demo_key.encode(), x_reviewer_key.encode()):
+        return DEMO_VISITOR
     for key, name in api_settings().reviewer_keys.items():
         if hmac.compare_digest(key.encode(), x_reviewer_key.encode()):
             return name
     raise HTTPException(401, "A valid X-Reviewer-Key header is required.")
+
+
+def owner(who: Annotated[str, Depends(reviewer)]) -> str:
+    """A reviewer who may also change the Worker itself."""
+    if who == DEMO_VISITOR:
+        raise HTTPException(403, "Demo visitors can decide cases, but cannot change the Worker.")
+    return who
+
+
+def _note(who: str, text: str) -> str:
+    """Anybody can be a demo visitor, and the next one would read what this one typed."""
+    return "Decided in the public demo." if who == DEMO_VISITOR else text
 
 
 def event_sender(x_event_key: Annotated[str, Header()] = "") -> None:
@@ -76,6 +94,7 @@ def event_sender(x_event_key: Annotated[str, Header()] = "") -> None:
 Db = Annotated[Session, Depends(transaction, scope="function")]
 Queue = Annotated[Enqueue, Depends(enqueue_function)]
 Reviewer = Annotated[str, Depends(reviewer)]
+Owner = Annotated[str, Depends(owner)]
 ReturnId = Annotated[str, Path(pattern=r"^[0-9]{1,9}$")]
 
 
@@ -152,6 +171,12 @@ def health(db: Db) -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/demo")
+def get_demo() -> dict[str, str]:
+    """For the sign-in page of a public copy. It is empty everywhere else."""
+    return {"key": api_settings().demo_key}
+
+
 # ---------- events from other systems ----------
 
 
@@ -170,6 +195,16 @@ def post_reply(case_id: int, body: ReplyIn, db: Db, enqueue: Queue) -> dict[str,
 
 
 # ---------- from ReturnGuard to the investigation of one of its returns ----------
+
+
+@app.get("/returnguard/progress")
+def get_progress(request: Request, db: Db, response: Response) -> dict[str, dict[str, str]]:
+    """Read by ReturnGuard's page in the browser: no login needed, so no verdict given away."""
+    origin = request.headers.get("origin", "")
+    if origin in api_settings().returnguard_origins:
+        response.headers["Access-Control-Allow-Origin"] = origin
+    response.headers["Vary"] = "Origin"
+    return {"returns": handoff.progress(db)}
 
 
 @app.get("/returnguard/{return_id}", include_in_schema=False)
@@ -234,7 +269,11 @@ def get_case(case_id: int, db: Db, _: Reviewer) -> dict[str, Any]:
         for name, m in sections.items()
     }
     web = api_settings().returnguard_web_url
-    return {"case": _row(case), "returnguard_link": handoff.link_back(db, case, web), **file}
+    about = {
+        **_row(case),
+        "original_amount": handoff.original_amounts(db, [case_id]).get(case_id),
+    }
+    return {"case": about, "returnguard_link": handoff.link_back(db, case, web), **file}
 
 
 @app.get("/approvals")
@@ -261,25 +300,26 @@ def pending_approvals(db: Db, _: Reviewer) -> list[dict[str, Any]]:
 
 @app.post("/approvals/{approval_id}/decision")
 def post_decision(approval_id: int, body: DecisionIn, db: Db, who: Reviewer) -> dict[str, str]:
-    state = review.decide(db, approval_id, body.decision, who, body.note)
+    state = review.decide(db, approval_id, body.decision, who, _note(who, body.note))
     return {"case_state": state}
 
 
 @app.post("/cases/{case_id}/close")
 def post_close(case_id: int, body: CloseIn, db: Db, who: Reviewer) -> dict[str, str]:
-    review.close(db, case_id, body.outcome, who, body.note)
+    review.close(db, case_id, body.outcome, who, _note(who, body.note))
     return {"status": "closed"}
 
 
 @app.post("/cases/{case_id}/check")
 def post_check(case_id: int, body: CheckIn, db: Db, who: Reviewer) -> dict[str, str]:
     """Look at a case that the Worker cleared alone. If it was wrong, it also loses level 3."""
-    return {"case_state": autonomy.check(db, case_id, body.agrees, who, body.note)}
+    state = autonomy.check(db, case_id, body.agrees, who, _note(who, body.note))
+    return {"case_state": state}
 
 
 @app.post("/cases/{case_id}/retry", status_code=202)
 def post_retry(case_id: int, body: NoteIn, db: Db, who: Reviewer, enqueue: Queue) -> dict[str, str]:
-    review.retry(db, case_id, who, body.note, enqueue)
+    review.retry(db, case_id, who, _note(who, body.note), enqueue)
     return {"status": "investigating"}
 
 
@@ -288,7 +328,7 @@ def post_retry(case_id: int, body: NoteIn, db: Db, who: Reviewer, enqueue: Queue
 
 @app.get("/work")
 def get_work(db: Db, _: Reviewer) -> dict[str, Any]:
-    return dashboard.work(db)
+    return {**dashboard.work(db), "returnguard_url": api_settings().returnguard_web_url}
 
 
 @app.get("/activity")
@@ -325,7 +365,7 @@ def get_limits(db: Db, _: Reviewer) -> list[dict[str, Any]]:
 
 
 @app.post("/limits", status_code=201)
-def post_limits(body: LimitsIn, db: Db, who: Reviewer) -> dict[str, str]:
+def post_limits(body: LimitsIn, db: Db, who: Owner) -> dict[str, str]:
     autonomy.set_limits(
         db,
         enabled=body.enabled,
@@ -353,7 +393,7 @@ def get_version_history(db: Db, _: Reviewer) -> list[dict[str, Any]]:
 
 
 @app.post("/versions/challenger", status_code=201)
-def post_challenger(body: ChallengerIn, db: Db, who: Reviewer) -> dict[str, str | None]:
+def post_challenger(body: ChallengerIn, db: Db, who: Owner) -> dict[str, str | None]:
     """Start (or, with null, stop) a version in shadow."""
     release.set_challenger(db, body.version, who, body.reason)
     return {"challenger": body.version}
@@ -365,7 +405,7 @@ def get_comparisons(db: Db, _: Reviewer) -> list[dict[str, Any]]:
 
 
 @app.post("/versions/comparisons", status_code=201)
-def post_comparison(body: release.Report, db: Db, who: Reviewer) -> dict[str, int]:
+def post_comparison(body: release.Report, db: Db, who: Owner) -> dict[str, int]:
     return {"comparison_id": release.submit_comparison(db, body, who)}
 
 
@@ -376,13 +416,13 @@ def get_gates(comparison_id: int, db: Db, _: Reviewer) -> list[autonomy.Gate]:
 
 
 @app.post("/versions/promote", status_code=201)
-def post_promote(body: PromoteIn, db: Db, who: Reviewer) -> dict[str, str]:
+def post_promote(body: PromoteIn, db: Db, who: Owner) -> dict[str, str]:
     minimum = api_settings().min_live_cases_to_promote
     return {"champion": release.promote(db, body.comparison_id, minimum, who, body.reason)}
 
 
 @app.post("/versions/rollback", status_code=201)
-def post_rollback(body: RollbackIn, db: Db, who: Reviewer) -> dict[str, str]:
+def post_rollback(body: RollbackIn, db: Db, who: Owner) -> dict[str, str]:
     return {"champion": release.roll_back(db, who, body.reason)}
 
 

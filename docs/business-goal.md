@@ -8,7 +8,7 @@ humans, and so does the policy.
 
 ## What is measured
 
-The *Results* screen (`GET /outcomes`) counts the live cases of the last 30 days. What a human decided is
+The *Results* screen first shows the test against the score alone. Below it, it (`GET /outcomes`) counts the live cases of the last 30 days. What a human decided is
 the truth.
 
 | Question | Measure | Target |

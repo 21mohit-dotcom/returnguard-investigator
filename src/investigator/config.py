@@ -27,6 +27,9 @@ class WorkerSettings(_Settings):
     follow_up_cron: str = "* * * * *"
     # The read-only gateway to ReturnGuard and Fineract. Empty: investigate without them.
     gateway_url: str = ""
+    # Senders whose cases have more on record behind the gateway. Name only what is connected: a
+    # source that is named but does not answer sends the case to a person.
+    gateway_sources: list[str] = ["returnguard", "agent_transfers"]
     gateway_key: str = "local-gateway-key"
     # Longer than the gateway's own limit for a source, so its answer gets through.
     gateway_timeout_seconds: float = 70
@@ -85,8 +88,16 @@ class ApiSettings(_Settings):
     event_api_key: str = "local-event-key"
     # key -> reviewer name. Every human decision is stored with this name.
     reviewer_keys: dict[str, str] = {"local-reviewer-key": "local-reviewer"}
+    # For a copy on the internet: the sign-in page gives this key to anybody. Its visitors can
+    # decide cases, but not change the Worker, and what they type is not kept. Empty: no such key.
+    demo_key: str = ""
     # ReturnGuard's own website, for the link back to a held return. Empty: no link.
     returnguard_web_url: str = "https://return-risk-analyser.vercel.app"
+    # These pages may ask in the browser how far an investigation is. The second is a local copy.
+    returnguard_origins: list[str] = [
+        "https://return-risk-analyser.vercel.app",
+        "http://localhost:5173",
+    ]
     # ReturnGuard calls 41 and above medium risk. Below it, the event is stored without a case.
     min_score_to_investigate: int = 41
     # A challenger must have judged this many live cases in shadow before it can be promoted.

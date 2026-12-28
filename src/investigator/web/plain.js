@@ -16,6 +16,13 @@ export function nameOf(id) {
   return returnGuard ? `Customer ${returnGuard[1]}` : id;
 }
 
+// In the source's own currency if there is one, so the number is the same in ReturnGuard and here.
+export function amountOf(c) {
+  if (!c.original_amount) return money(c.exposure_inr);
+  const [currency, amount] = c.original_amount.split(" ");
+  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(Number(amount));
+}
+
 export const kindOf = (c) => (c.source === "returnguard" ? "return" : "transfer");
 
 function people(ids) {

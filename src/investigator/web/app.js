@@ -45,9 +45,9 @@ export async function refresh() {
   try {
     const data = await get("/work");
     if (mine !== turn) return; // something newer has started in the meantime
-    draw(top, "bar", [data.worker, screen, silence(data)], () => bar(data, screen));
+    draw(top, "bar", [data.worker, data.returnguard_url, screen, silence(data)], () => bar(data, screen));
     if (screen === "activity") await activity.show(main, rest);
-    else if (screen === "results") await results.show(main);
+    else if (screen === "results") await results.show(main, data.worker);
     else if (screen === "versions") await versions.show(main);
     else if (screen === "permissions") await permissions.show(main);
     else if (returnId) await oneReturn.show(main, returnId);
@@ -105,7 +105,15 @@ function bar(data, screen) {
     el(
       "div",
       { class: "bar" },
-      el("a", { class: "brand", href: "#/work" }, "ReturnGuard Investigator"),
+      el(
+        "span",
+        { class: "brand" },
+        el("img", { src: "icon.svg", alt: "", width: 18, height: 18 }),
+        data.returnguard_url
+          ? el("a", { href: `${data.returnguard_url.replace(/\/+$/, "")}/investigator`, title: "Back to ReturnGuard" }, "ReturnGuard")
+          : "ReturnGuard",
+        el("a", { class: "here", href: "#/work" }, "Investigator"),
+      ),
       el(
         "nav",
         { "aria-label": "Screens" },
@@ -128,10 +136,13 @@ function signOut() {
 }
 
 // Anyone can read this key in the README. It works only where nobody has set another one.
-const DEMO_KEY = "local-reviewer-key";
+const LOCAL_KEY = "local-reviewer-key";
 const onThisComputer = ["localhost", "127.0.0.1"].includes(location.hostname);
+let offered = null; // the key behind "Open the demo", if this copy has one
 
-function signIn(problem) {
+async function signIn(problem) {
+  offered ??= await get("/demo").then((demo) => demo.key, () => "");
+  const demoKey = offered || (onThisComputer && LOCAL_KEY);
   top.replaceChildren();
   shown = null;
   if (document.getElementById("key") && !problem) return;
@@ -151,18 +162,24 @@ function signIn(problem) {
       { onsubmit: submit },
       el("h1", {}, "ReturnGuard Investigator"),
       el("p", {}, "A Worker investigates suspicious payments and returns. You make the decision."),
-      onThisComputer && [
-        el("button", { type: "button", class: "primary", onclick: () => enter(DEMO_KEY) }, "Open the demo"),
-        el("p", { class: "by" }, "Uses the demo key from the README. All customers and payments are made up."),
+      demoKey && [
+        el("button", { type: "button", class: "primary", onclick: () => enter(demoKey) }, "Open the demo"),
+        el(
+          "p",
+          { class: "by" },
+          offered
+            ? "All customers and payments are made up. You can decide every case. Notes are not kept, and the demo starts afresh after a break."
+            : "Uses the demo key from the README. All customers and payments are made up.",
+        ),
       ],
-      el("label", { for: "key" }, onThisComputer ? "Or sign in with your own reviewer key" : "Reviewer key"),
+      el("label", { for: "key" }, demoKey ? "Or sign in with your own reviewer key" : "Reviewer key"),
       el("small", {}, "It is set as INVESTIGATOR_REVIEWER_KEYS on the server, and puts your name on each decision."),
       key,
       problem && el("p", { class: "problem", role: "alert" }, problem),
-      el("button", { type: "submit", class: onThisComputer ? "quiet" : "primary" }, "Sign in"),
+      el("button", { type: "submit", class: demoKey ? "quiet" : "primary" }, "Sign in"),
     ),
   );
-  if (!onThisComputer) key.focus();
+  if (!demoKey) key.focus();
 }
 
 window.addEventListener("hashchange", () => {

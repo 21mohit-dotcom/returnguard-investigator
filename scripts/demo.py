@@ -9,6 +9,7 @@ All data is made up. `--trace 12` prints the trace of case 12 instead.
 """
 
 import argparse
+import os
 import sys
 import time
 import uuid
@@ -25,7 +26,10 @@ class Client:
         self.http = httpx.Client(
             base_url=base_url,
             timeout=30,
-            headers={"X-Event-Key": "local-event-key", "X-Reviewer-Key": "local-reviewer-key"},
+            headers={
+                "X-Event-Key": os.environ.get("INVESTIGATOR_EVENT_API_KEY", "local-event-key"),
+                "X-Reviewer-Key": os.environ.get("INVESTIGATOR_DEMO_KEY", "local-reviewer-key"),
+            },
         )
 
     def get(self, path: str) -> Any:

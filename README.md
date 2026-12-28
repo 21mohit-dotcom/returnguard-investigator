@@ -115,18 +115,18 @@ Answers are saved, so a run that hits a daily limit goes on the next day.
 ## Run it with ReturnGuard and Fineract
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.sources.yml up --build --detach
-uv run python scripts/seed_fineract.py    # waits for Fineract, then adds made-up customers
-uv run python scripts/demo_sources.py
+docker compose -f docker-compose.yml -f docker-compose.returnguard.yml up --build --detach
 ```
 
-This starts a real Apache Fineract, which needs about 2 GB of memory and a minute or two the first
-time. ReturnGuard is its public demo. A feed opens cases from the returns it has put on hold.
+ReturnGuard is its public demo. A feed opens cases from the returns it has put on hold.
+`scripts/live.py` adds transfers by shop agents, among them two customers with one payout account.
 
-To leave Fineract out, name the parts you want:
+With a real Apache Fineract too, which needs about 2 GB of memory and a minute or two the first time:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.sources.yml up --build --detach api worker gateway feed
+docker compose -f docker-compose.yml -f docker-compose.returnguard.yml -f docker-compose.fineract.yml up --build --detach
+uv run python scripts/seed_fineract.py    # waits for Fineract, then adds made-up customers
+uv run python scripts/demo_sources.py
 ```
 
 **Starting from ReturnGuard.** Every held return has a fixed address here:
@@ -236,7 +236,7 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 
 `evaluation/` holds the made-up cases, their true answers and the scoring. The Worker never sees it.
 
-More: [business goal](docs/business-goal.md) · [context, harness, models, data](docs/engineering.md) · [Fineract](docs/fineract.md) · [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [autonomy](docs/autonomy.md) · [precedents](docs/precedents.md) · [rings](docs/rings.md) · [other frameworks](docs/frameworks.md) · [decisions](docs/adr) · [journal](docs/journal.md)
+More: [business goal](docs/business-goal.md) · [context, harness, models, data](docs/engineering.md) · [Fineract](docs/fineract.md) · [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [language model](docs/language-model.md) · [dashboard](docs/dashboard.md) · [public demo](docs/hosting.md) · [autonomy](docs/autonomy.md) · [precedents](docs/precedents.md) · [rings](docs/rings.md) · [other frameworks](docs/frameworks.md) · [decisions](docs/adr) · [journal](docs/journal.md)
 
 ## Limits of this version
 

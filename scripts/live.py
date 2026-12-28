@@ -65,7 +65,7 @@ def unclear(client: Client) -> None:
 def twice(client: Client) -> None:
     """The same event delivered twice."""
     for _ in range(2):
-        client.event("esha", risk_score=55, exposure_inr="2310", source="returnguard")
+        client.event("esha", risk_score=55, exposure_inr="2310")
 
 
 STORIES: list[Callable[[Client], None]] = [
