@@ -1,0 +1,27 @@
+# Render reads this file under New > Blueprint. It runs the public demo of docs/hosting.md.
+services:
+  - type: web
+    name: returnguard-investigator
+    runtime: docker
+    plan: free # 512 MB of memory, sleeps after 15 minutes without visitors
+    region: singapore # next to ReturnGuard and the database
+    dockerfilePath: ./hosting/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: "off" # each deploy empties the demo, so a person starts it
+    envVars:
+      - key: PORT
+        value: "10000"
+      # Render asks for this one. A Neon address, whose database name ends in _demo.
+      - key: INVESTIGATOR_OWNER_DATABASE_URL
+        sync: false
+      # Sign in with this to change the Worker. Visitors get a key with fewer rights.
+      - key: INVESTIGATOR_OWNER_KEY
+        generateValue: true
+      # ReturnGuard's public demo login, from its README.
+      - key: INVESTIGATOR_RETURNGUARD_URL
+        value: https://returnguard-api-9bkx.onrender.com
+      - key: INVESTIGATOR_RETURNGUARD_USERNAME
+        value: analyst@returnguard.dev
+      - key: INVESTIGATOR_RETURNGUARD_PASSWORD
+        value: analyst-demo-pass

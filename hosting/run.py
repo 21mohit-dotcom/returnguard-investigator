@@ -5,11 +5,12 @@ way out. Here all parts share one, so only made-up data belongs in it. Each star
 database, and so does each day. Needs two settings:
 
     INVESTIGATOR_OWNER_DATABASE_URL   a Postgres database of its own; its name must end in _demo
-    INVESTIGATOR_REVIEWER_KEYS        '{"a long secret": "your name"}', for changing the Worker
+    INVESTIGATOR_OWNER_KEY            a long secret, to sign in with for changing the Worker
 
 All other keys are new at every start. Each process gets only its own, as in the real setup.
 """
 
+import json
 import logging
 import os
 import secrets
@@ -33,7 +34,8 @@ def owner_url() -> sa.URL:
     url = sa.make_url(os.environ[OWNER_URL]).set(drivername="postgresql+psycopg")
     if not (url.database or "").endswith("_demo"):
         sys.exit("Refused: every start empties the database, so its name must end in _demo.")
-    return url
+    # Neon first shows the address of its connection pool, which cannot pass on notifications.
+    return url.set(host=(url.host or "").replace("-pooler.", ".", 1))
 
 
 def empty(url: sa.URL) -> None:
@@ -53,6 +55,7 @@ def processes(url: sa.URL, passwords: dict[str, str], port: str) -> dict[str, di
         own = url.set(username=role, password=passwords[role])
         return own.render_as_string(hide_password=False)
 
+    owner_key = os.environ["INVESTIGATOR_OWNER_KEY"]
     event_key, gateway_key, demo_key = (secrets.token_urlsafe(24) for _ in range(3))
     api, gateway = f"http://127.0.0.1:{port}", "http://127.0.0.1:8001"
     python = sys.executable
@@ -65,7 +68,7 @@ def processes(url: sa.URL, passwords: dict[str, str], port: str) -> dict[str, di
         f"{python} -m uvicorn investigator.api:app --host 0.0.0.0 --port {port}": {
             "INVESTIGATOR_APP_DATABASE_URL": login(APP_ROLE),
             "INVESTIGATOR_EVENT_API_KEY": event_key,
-            "INVESTIGATOR_REVIEWER_KEYS": os.environ["INVESTIGATOR_REVIEWER_KEYS"],
+            "INVESTIGATOR_REVIEWER_KEYS": json.dumps({owner_key: "owner"}),
             "INVESTIGATOR_DEMO_KEY": demo_key,
         },
         f"{python} -m investigator.worker": {

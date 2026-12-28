@@ -10,9 +10,12 @@ docker build -f hosting/Dockerfile -t returnguard-investigator-demo .
 | Setting | Meaning |
 |---|---|
 | `INVESTIGATOR_OWNER_DATABASE_URL` | A Postgres database of its own, with pgvector. Its name must end in `_demo`, because **every start empties it** |
-| `INVESTIGATOR_REVIEWER_KEYS` | `{"a long secret": "your name"}`, for the person who may change the Worker |
+| `INVESTIGATOR_OWNER_KEY` | A long secret. Sign in with it to change the Worker |
 | `INVESTIGATOR_RETURNGUARD_URL`, `_USERNAME`, `_PASSWORD` | ReturnGuard, for the gateway |
 | `PORT` | Where it listens, 8000 if not set |
+
+**On Render and Neon.** `render.yaml` holds all settings except the database address, which Render asks for. The
+database needs a Neon project of its own, so that its compute hours are not shared with ReturnGuard's.
 
 **Visitors.** The sign-in page gives everybody a key that is new at each start. With it they can decide cases. They cannot
 switch the Worker off, change its level or its version, and their notes are not kept, because the next visitor would
@@ -24,5 +27,5 @@ arrive, and ten held returns from ReturnGuard.
 **What is weaker than in the real setup.** The Worker has a way out, and shares a machine with the gateway that holds
 ReturnGuard's login. Each process still gets only its own settings, and the limits in the database stay.
 
-**Tried so far.** On one computer, with 512 MB of memory and a database owner without superuser rights: about 310 MB used,
-a killed Worker is started again. Not tried at a hosting provider.
+**Tried so far.** On one computer, with 512 MB of memory and a tenth of a processor, as in Render's free plan, and a
+database owner without superuser rights: ready after 45 seconds, about 310 MB used, a killed Worker is started again.
