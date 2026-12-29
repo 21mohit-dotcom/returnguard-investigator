@@ -59,3 +59,23 @@ second try with this set, whatever the result.
 **Question 4 is already answered: no.** The rule "more right calls, beyond chance" is from 26 December. On 29 December
 `nemotron-v2` was run against `precedents-v1` under that rule and [did not pass](../evaluation/results/heldout-2-precedents-v1-vs-nemotron-v2.md).
 More runs until it does pass would be cheating.
+
+## Result of the first round: no
+
+`precedents-v2` made 84% right calls on the 600 cases against 74% for `rings-v1`. But it accused 12 of 400 honest customers, and
+`rings-v1` 10. Question 2 is a no, so `precedents-v2` is refused.
+([Against rings-v1](../evaluation/results/final-rings-v1-vs-precedents-v2.md) ·
+[against rules-v2](../evaluation/results/final-rules-v2-vs-precedents-v2.md))
+
+The two were customers of a shop with a fraudster on the same phone. The past contains no shops, and the ten most similar cases
+were all members of rings.
+
+## The second round
+
+> Committed before any case of `final-2` was run.
+
+`precedents-v3` changes one thing: similar cases may clear a customer, but not accuse one, unless a human has already confirmed fraud
+by this very customer.
+
+It runs once on `final-2`, another 600 new cases, with the same questions and the same limits. If it passes, it is the version to promote.
+If not, that is `rings-v1`, and there is no third round.

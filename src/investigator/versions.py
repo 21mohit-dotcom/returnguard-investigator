@@ -16,8 +16,17 @@ from functools import cached_property
 from pathlib import Path
 from types import ModuleType
 
-from investigator import assessment, model_judge, patterns, precedents, rings, tools
+from investigator import (
+    assessment,
+    model_judge,
+    patterns,
+    precedents,
+    rings,
+    rings_and_precedents,
+    tools,
+)
 from investigator.assessment import Judge, assess_with_rules
+from investigator.careful_precedents import assess_with_careful_precedents
 from investigator.llm import Model
 from investigator.model_judge import judge_with
 from investigator.patterns import assess_with_patterns
@@ -128,6 +137,18 @@ VERSIONS: dict[str, Version] = {
             ),
             judge=assess_with_rings_and_precedents,
             builds_on=(patterns, rings, precedents),
+        ),
+        Version(
+            name="precedents-v3",
+            description="precedents-v2, but looking like a fraudster accuses nobody.",
+            reads=(
+                *BASIC_READS,
+                "find_transfer_patterns",
+                "follow_links",
+                "find_similar_cases",
+            ),
+            judge=assess_with_careful_precedents,
+            builds_on=(patterns, rings, precedents, rings_and_precedents),
         ),
         *(
             Version(

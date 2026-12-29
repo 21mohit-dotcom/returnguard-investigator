@@ -29,11 +29,13 @@ SEEN_AND_UNSEEN = (
     ("precedents-v1", "dev", "heldout-3"),
     ("nemotron-v2", "dev", "heldout-2"),
     ("precedents-v2", "dev-links", "final"),
+    ("precedents-v3", "dev-links", "final-2"),
 )
 # version, the version to beat, cases with kinds that are not in the past it learns from
 NEW_PATTERNS = (
     ("precedents-v1", "rings-v1", "dev-links"),
     ("precedents-v2", "rings-v1", "final"),
+    ("precedents-v3", "rings-v1", "final-2"),
 )
 
 
@@ -96,9 +98,9 @@ def new_patterns(version: str, other: str, split: str) -> Check:
         version,
         new.honest_accused <= old.honest_accused
         and new.fraud_value_missed <= old.fraud_value_missed,
-        f"on `{split}`, next to {other}: honest accused {new.honest_accused:.0%} and "
-        f"{old.honest_accused:.0%}, fraud missed {new.fraud_value_missed:.0%} and "
-        f"{old.fraud_value_missed:.0%}",
+        f"on `{split}`, next to {other}: honest accused {new.honest_accused:.1%} and "
+        f"{old.honest_accused:.1%}, fraud missed {new.fraud_value_missed:.1%} and "
+        f"{old.fraud_value_missed:.1%}",
     )
 
 
@@ -166,6 +168,7 @@ def main() -> None:
         *(new_patterns(*row) for row in NEW_PATTERNS),
         copies(),
         near_copies("precedents-v2", "final"),
+        near_copies("precedents-v3", "final-2"),
     ]
     rows = [[c.name, c.version, "pass" if c.passed else "**FAIL**", c.measured] for c in checks]
     text = (

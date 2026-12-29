@@ -58,6 +58,9 @@ jobs:
           - { split: dev-links, versions: rings-v1 precedents-v1 }
           - { split: dev-links, versions: rings-v1 precedents-v2 }
           - { split: dev, versions: rules-v2 precedents-v2 }
+          - { split: dev-links, versions: rings-v1 precedents-v3 }
+          - { split: final, versions: rules-v2 precedents-v2 }
+          - { split: final, versions: rings-v1 precedents-v2 }
           - { split: heldout-links, versions: rules-v2 rings-v1 }
           - { split: dev, versions: rules-v2 nemotron-v1 }
           - { split: dev, versions: rules-v2 nemotron-v2 }

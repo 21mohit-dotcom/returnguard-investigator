@@ -7,6 +7,7 @@ import pytest
 import sqlalchemy as sa
 
 from investigator.assessment import Item, Recommendation
+from investigator.careful_precedents import assess_with_careful_precedents
 from investigator.patterns import assess_with_patterns
 from investigator.precedents import NEIGHBOURS, SIZE, assess_with_precedents, to_vector
 from investigator.rings_and_precedents import assess_with_rings_and_precedents
@@ -159,3 +160,17 @@ def test_past_cases_clear_nobody_with_an_unexplained_score_or_a_chain(
     followed = {"chain": steps, "close": {"device": shares}}
     items.append(Item(9, "follow_links", "trusted_data", "From follow_links.", followed))
     assert assess_with_rings_and_precedents(items).recommendation == expected
+
+
+@pytest.mark.parametrize(("own_fraud", "expected"), [(False, "ask_customer"), (True, "fraud")])
+def test_looking_like_a_fraudster_accuses_nobody(own_fraud: bool, expected: str) -> None:
+    items = [
+        replace(e, payload=HISTORY | {"confirmed_fraud": own_fraud})
+        if e.source_tool == "get_customer_history"
+        else e
+        for e in evidence(["fraud"] * NEIGHBOURS, score=60 if own_fraud else 80)
+    ]
+    items.append(Item(9, "follow_links", "trusted_data", "-", {"chain": [], "close": {}}))
+    assert assess_with_rings_and_precedents(items).recommendation == "fraud"
+    result = assess_with_careful_precedents(items)
+    assert result.recommendation == expected
