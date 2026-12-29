@@ -41,6 +41,8 @@ flowchart LR
 uv run python scripts/demo_stream.py    # makes a transfer in Fineract, and tells nobody
 ```
 
+[Example output](traces/announced-transfer.md), with the listener stopped in between.
+
 | Question | Answer |
 |---|---|
 | Can a transfer get lost? | A message counts as read only after the API has stored the event. While the listener, the gateway or the API is down, it waits in Kafka. |
