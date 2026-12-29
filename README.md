@@ -220,7 +220,8 @@ stateDiagram-v2
 ## How much freedom the Worker has
 
 A human sets the level with `POST /limits`. Every change is kept with a name and a reason.
-`enabled: false` is the kill switch: the Worker stops, and its cases go to humans.
+`enabled: false` is the kill switch: the Worker stops, and its cases go to humans. Only a manager can change this, or promote a
+version. An analyst, such as `local-analyst-key`, decides cases and nothing else.
 
 | Level | The Worker may |
 |---|---|
@@ -266,7 +267,7 @@ More: [business goal](docs/business-goal.md) · [context, harness, models, data]
 
 - All data is made up or public. Nothing here has been measured on real fraud.
 - Sending a message to a customer is simulated: the approved text is written to the trace.
-- Every reviewer key has the same rights, including changing the Worker's limits.
+- Reviewers have two roles, analyst and manager, set on the server. A real system would connect the company's login.
 - ReturnGuard's amounts are in Brazilian reais. They are converted at a fixed demo rate of ₹16.
 - The targets on the *Results* screen are proposals. A business has to set its own.
 - The evaluation runs without ReturnGuard and Fineract, so it does not show yet what they add.
@@ -275,7 +276,7 @@ More: [business goal](docs/business-goal.md) · [context, harness, models, data]
 
 ## What comes next
 
-1. Different rights for different reviewers: who decides cases, who changes limits, who promotes a version.
+1. A trial with real reviewers, to measure what the evidence saves them. The minutes in the evaluation are assumptions.
 
 ## Licence
 

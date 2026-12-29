@@ -103,7 +103,13 @@ class ApiSettings(_Settings):
     # Sent by the systems that report transactions and customer replies.
     event_api_key: str = "local-event-key"
     # key -> reviewer name. Every human decision is stored with this name.
-    reviewer_keys: dict[str, str] = {"local-reviewer-key": "local-reviewer"}
+    reviewer_keys: dict[str, str] = {
+        "local-reviewer-key": "local-reviewer",
+        "local-analyst-key": "local-analyst",
+    }
+    # These reviewers may also change the Worker: its limits, its version, the kill switch. The
+    # others only decide cases.
+    managers: list[str] = ["local-reviewer"]
     # For a copy on the internet: the sign-in page gives this key to anybody. Its visitors can
     # decide cases, but not change the Worker, and what they type is not kept. Empty: no such key.
     demo_key: str = ""

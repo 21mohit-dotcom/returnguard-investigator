@@ -69,6 +69,7 @@ def processes(url: sa.URL, passwords: dict[str, str], port: str) -> dict[str, di
             "INVESTIGATOR_APP_DATABASE_URL": login(APP_ROLE),
             "INVESTIGATOR_EVENT_API_KEY": event_key,
             "INVESTIGATOR_REVIEWER_KEYS": json.dumps({owner_key: "owner"}),
+            "INVESTIGATOR_MANAGERS": '["owner"]',
             "INVESTIGATOR_DEMO_KEY": demo_key,
         },
         f"{python} -m investigator.worker": {

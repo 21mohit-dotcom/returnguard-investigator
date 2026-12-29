@@ -72,10 +72,10 @@ def reviewer(x_reviewer_key: Annotated[str, Header()] = "") -> str:
     raise HTTPException(401, "A valid X-Reviewer-Key header is required.")
 
 
-def owner(who: Annotated[str, Depends(reviewer)]) -> str:
+def manager(who: Annotated[str, Depends(reviewer)]) -> str:
     """A reviewer who may also change the Worker itself."""
-    if who == DEMO_VISITOR:
-        raise HTTPException(403, "Demo visitors can decide cases, but cannot change the Worker.")
+    if who == DEMO_VISITOR or who not in api_settings().managers:
+        raise HTTPException(403, "You can decide cases. Only a manager can change the Worker.")
     return who
 
 
@@ -94,7 +94,7 @@ def event_sender(x_event_key: Annotated[str, Header()] = "") -> None:
 Db = Annotated[Session, Depends(transaction, scope="function")]
 Queue = Annotated[Enqueue, Depends(enqueue_function)]
 Reviewer = Annotated[str, Depends(reviewer)]
-Owner = Annotated[str, Depends(owner)]
+Manager = Annotated[str, Depends(manager)]
 ReturnId = Annotated[str, Path(pattern=r"^[0-9]{1,9}$")]
 
 
@@ -366,7 +366,7 @@ def get_limits(db: Db, _: Reviewer) -> list[dict[str, Any]]:
 
 
 @app.post("/limits", status_code=201)
-def post_limits(body: LimitsIn, db: Db, who: Owner) -> dict[str, str]:
+def post_limits(body: LimitsIn, db: Db, who: Manager) -> dict[str, str]:
     autonomy.set_limits(
         db,
         enabled=body.enabled,
@@ -400,7 +400,7 @@ def get_version_history(db: Db, _: Reviewer) -> list[dict[str, Any]]:
 
 
 @app.post("/versions/challenger", status_code=201)
-def post_challenger(body: ChallengerIn, db: Db, who: Owner) -> dict[str, str | None]:
+def post_challenger(body: ChallengerIn, db: Db, who: Manager) -> dict[str, str | None]:
     """Start (or, with null, stop) a version in shadow."""
     release.set_challenger(db, body.version, who, body.reason)
     return {"challenger": body.version}
@@ -412,7 +412,7 @@ def get_comparisons(db: Db, _: Reviewer) -> list[dict[str, Any]]:
 
 
 @app.post("/versions/comparisons", status_code=201)
-def post_comparison(body: release.Report, db: Db, who: Owner) -> dict[str, int]:
+def post_comparison(body: release.Report, db: Db, who: Manager) -> dict[str, int]:
     return {"comparison_id": release.submit_comparison(db, body, who)}
 
 
@@ -423,13 +423,13 @@ def get_gates(comparison_id: int, db: Db, _: Reviewer) -> list[autonomy.Gate]:
 
 
 @app.post("/versions/promote", status_code=201)
-def post_promote(body: PromoteIn, db: Db, who: Owner) -> dict[str, str]:
+def post_promote(body: PromoteIn, db: Db, who: Manager) -> dict[str, str]:
     minimum = api_settings().min_live_cases_to_promote
     return {"champion": release.promote(db, body.comparison_id, minimum, who, body.reason)}
 
 
 @app.post("/versions/rollback", status_code=201)
-def post_rollback(body: RollbackIn, db: Db, who: Owner) -> dict[str, str]:
+def post_rollback(body: RollbackIn, db: Db, who: Manager) -> dict[str, str]:
     return {"champion": release.roll_back(db, who, body.reason)}
 
 

@@ -241,6 +241,36 @@ def test_returnguard_sees_how_far_an_investigation_is_but_not_the_verdict(
     assert api.file(case_id)["case"]["original_amount"] == "BRL 207.46"
 
 
+CHANGES: list[tuple[str, dict[str, Any]]] = [
+    ("/limits", {"enabled": False, "autonomy_level": 1, "auto_clear_max_inr": 0, "reason": "x"}),
+    ("/versions/challenger", {"version": None, "reason": "x"}),
+    ("/versions/promote", {"comparison_id": 1, "reason": "x"}),
+    ("/versions/rollback", {"reason": "x"}),
+]
+
+
+def refused(api: Api, key: dict[str, str]) -> None:
+    for path, body in CHANGES:
+        assert api.http.post(path, json=body, headers=key).status_code == 403, path
+
+
+def test_an_analyst_decides_cases_and_only_a_manager_changes_the_worker(
+    api: Api, worker: Any
+) -> None:
+    analyst = {"X-Reviewer-Key": "local-analyst-key"}
+    file = api.wait_for(api.send(risk_score=50), "awaiting_approval")
+    path = f"/approvals/{file['approvals'][0]['id']}/decision"
+    assert api.http.post(path, json={"decision": "approved"}, headers=analyst).status_code == 200
+    assert api.file(file["case"]["id"])["approvals"][0]["decided_by"] == "local-analyst"
+    refused(api, analyst)
+
+
+def test_a_new_key_is_not_a_managers_key(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    changed = api_settings().model_copy(update={"reviewer_keys": {"new-key": "somebody-new"}})
+    monkeypatch.setattr("investigator.api.api_settings", lambda: changed)
+    refused(api, {"X-Reviewer-Key": "new-key"})
+
+
 def test_a_demo_visitor_decides_cases_but_does_not_change_the_worker(
     api: Api, worker: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -258,14 +288,7 @@ def test_a_demo_visitor_decides_cases_but_does_not_change_the_worker(
     assert "something rude" not in kept
     assert "demo-visitor" in kept
 
-    limits = {"enabled": False, "autonomy_level": 1, "auto_clear_max_inr": 0, "reason": "x"}
-    for path, body in (
-        ("/limits", limits),
-        ("/versions/challenger", {"version": None, "reason": "x"}),
-        ("/versions/promote", {"comparison_id": 1, "reason": "x"}),
-        ("/versions/rollback", {"reason": "x"}),
-    ):
-        assert api.http.post(path, json=body, headers=visitor).status_code == 403, path
+    refused(api, visitor)
 
 
 def test_the_handoff_needs_the_right_key(api: Api) -> None:
