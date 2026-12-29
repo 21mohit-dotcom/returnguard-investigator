@@ -116,17 +116,29 @@
    "human_minutes_per_case": 3.0
   },
   "versions": {
-   "rules-v2": {
-    "right": 0.6167,
-    "honest_accused": 0.175,
-    "fraud_value_missed": 0.0,
-    "human_minutes_per_case": 5.67
-   },
    "rings-v1": {
     "right": 0.7417,
     "honest_accused": 0.05,
     "fraud_value_missed": 0.0,
     "human_minutes_per_case": 5.33
+   },
+   "precedents-v1": {
+    "right": 0.75,
+    "honest_accused": 0.175,
+    "fraud_value_missed": 0.029,
+    "human_minutes_per_case": 4.33
+   },
+   "precedents-v2": {
+    "right": 0.8417,
+    "honest_accused": 0.05,
+    "fraud_value_missed": 0.0,
+    "human_minutes_per_case": 4.53
+   },
+   "rules-v2": {
+    "right": 0.6167,
+    "honest_accused": 0.175,
+    "fraud_value_missed": 0.0,
+    "human_minutes_per_case": 5.67
    }
   }
  },
@@ -170,6 +182,12 @@
     "honest_accused": 0.0,
     "fraud_value_missed": 0.0711,
     "human_minutes_per_case": 4.0
+   },
+   "precedents-v2": {
+    "right": 0.95,
+    "honest_accused": 0.0,
+    "fraud_value_missed": 0.0711,
+    "human_minutes_per_case": 4.07
    }
   }
  }

@@ -16,7 +16,7 @@ from functools import cached_property
 from pathlib import Path
 from types import ModuleType
 
-from investigator import assessment, model_judge, patterns, tools
+from investigator import assessment, model_judge, patterns, precedents, rings, tools
 from investigator.assessment import Judge, assess_with_rules
 from investigator.llm import Model
 from investigator.model_judge import judge_with
@@ -24,6 +24,7 @@ from investigator.patterns import assess_with_patterns
 from investigator.policy import Tier
 from investigator.precedents import assess_with_precedents
 from investigator.rings import assess_with_rings
+from investigator.rings_and_precedents import assess_with_rings_and_precedents
 from investigator.second_opinion import rules_then
 
 # Free on OpenRouter in December 2026. Free models come and go: when this one goes, its saved
@@ -115,6 +116,18 @@ VERSIONS: dict[str, Version] = {
             reads=(*BASIC_READS, "find_transfer_patterns", "follow_links"),
             judge=assess_with_rings,
             builds_on=(patterns,),
+        ),
+        Version(
+            name="precedents-v2",
+            description="rings-v1, and where it cannot decide, how humans closed similar cases.",
+            reads=(
+                *BASIC_READS,
+                "find_transfer_patterns",
+                "follow_links",
+                "find_similar_cases",
+            ),
+            judge=assess_with_rings_and_precedents,
+            builds_on=(patterns, rings, precedents),
         ),
         *(
             Version(

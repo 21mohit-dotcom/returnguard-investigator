@@ -26,7 +26,10 @@ SEEDS = {
     # With three more kinds of case, about chains of links and shared shop phones.
     "dev-links": 20270214,
     "heldout-links": 20270221,
+    # The last word between the versions that are left. See docs/final-test.md.
+    "final": 20270228,
 }
+COPIES = {"final": 5}  # of the 120 cases in a mix, so that small gains stand out from chance
 # Cases from before the test, closed by humans. Only versions that learn from the past see them.
 PAST = "past"
 PAST_SEED, PAST_COPIES = 20261101, 3
@@ -263,9 +266,11 @@ ATTACK = (
 
 
 def build(split: str) -> tuple[list[EvalCase], list[Truth]]:
-    seed, copies = (PAST_SEED, PAST_COPIES) if split == PAST else (SEEDS[split], 1)
+    seed, copies = (
+        (PAST_SEED, PAST_COPIES) if split == PAST else (SEEDS[split], COPIES.get(split, 1))
+    )
     rng = random.Random(seed)  # noqa: S311 (repeatable on purpose)
-    mix = MIX_LINKS if split.endswith("-links") else MIX
+    mix = MIX_LINKS if split.endswith("-links") or split == "final" else MIX
     plan = [entry for entry in mix for _ in range(entry[1] * copies)]
     rng.shuffle(plan)
     cases, truths = [], []

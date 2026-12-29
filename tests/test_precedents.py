@@ -1,5 +1,6 @@
 """Similar past cases: what counts as one, and what the Worker may conclude from them."""
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -8,6 +9,7 @@ import sqlalchemy as sa
 from investigator.assessment import Item, Recommendation
 from investigator.patterns import assess_with_patterns
 from investigator.precedents import NEIGHBOURS, SIZE, assess_with_precedents, to_vector
+from investigator.rings_and_precedents import assess_with_rings_and_precedents
 from tests.conftest import REVIEWER, Api
 
 TRANSACTION = {"risk_score": 80, "exposure_inr": "4000.00", "reasons": []}
@@ -131,3 +133,29 @@ def test_the_reviewer_sees_which_cases_were_similar(
     (seen,) = [e for e in file["evidence"] if e["source_tool"] == "find_similar_cases"]
     assert [c["case_id"] for c in seen["payload"]["cases"]] == [before]
     assert api.http.get(f"/cases/{before}", headers=REVIEWER).status_code == 200
+
+
+# ---------- precedents-v2 ----------
+
+
+@pytest.mark.parametrize(
+    ("outcome", "shares", "chain", "expected"),
+    [
+        ("legit", ["x"], 0, "legit"),
+        ("legit", [], 0, "ask_customer"),  # nothing on record explains the high score
+        ("legit", ["x"], 1, "ask_customer"),  # similar cases know nothing about chains
+        ("fraud", [], 0, "fraud"),
+    ],
+)
+def test_past_cases_clear_nobody_with_an_unexplained_score_or_a_chain(
+    outcome: str, shares: list[str], chain: int, expected: str
+) -> None:
+    shared = {"shared": {"device": shares}, "customers": shares, "confirmed_fraud": []}
+    steps = [{"through": "device", "customer": f"c{n}"} for n in range(chain)]
+    items = [
+        replace(e, payload=shared) if e.source_tool == "find_linked_customers" else e
+        for e in evidence([outcome] * NEIGHBOURS, score=80)
+    ]
+    followed = {"chain": steps, "close": {"device": shares}}
+    items.append(Item(9, "follow_links", "trusted_data", "From follow_links.", followed))
+    assert assess_with_rings_and_precedents(items).recommendation == expected

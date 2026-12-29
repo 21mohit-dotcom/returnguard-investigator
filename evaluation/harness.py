@@ -175,6 +175,7 @@ class System:
             reply = self.http.post("/events", json=case.event)
             reply.raise_for_status()
             answers.append(reply.json()["status"])
+        self.patience = max(self.patience, 2 * len(cases))
         return answers
 
     def run_until_settled(self, cases: Sequence[EvalCase]) -> list[Outcome]:
