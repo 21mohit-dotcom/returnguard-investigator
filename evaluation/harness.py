@@ -32,6 +32,8 @@ def _url(user: str, password: str, database: str = DATABASE) -> str:
 os.environ["INVESTIGATOR_OWNER_DATABASE_URL"] = _url("investigator", "investigator")
 os.environ["INVESTIGATOR_WORKER_DATABASE_URL"] = _url("investigator_worker", "worker-local")
 os.environ["INVESTIGATOR_APP_DATABASE_URL"] = _url("investigator_app", "app-local")
+# The Worker looks for lessons once a minute. Here only evaluation.learning asks for that, once.
+os.environ["INVESTIGATOR_LEARN_CRON"] = "0 0 1 1 *"
 
 from fastapi.testclient import TestClient  # noqa: E402
 

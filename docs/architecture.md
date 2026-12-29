@@ -77,7 +77,8 @@ Worker skips the steps that have a checkpoint and continues with the next.
 **Several Workers at once.** `docker compose up --detach --scale worker=3` starts three. They share one queue, and each case goes to one
 of them. Every process holds a numbered seat, a lock in Postgres that lasts as long as its connection. When it
 dies, the lock is gone at once, and within five seconds another process sees the empty seat and finishes its cases. If a whole computer
-disappears without a goodbye, Postgres needs about 25 seconds to notice.
+disappears without a goodbye, Postgres needs about 25 seconds to notice. A busy Worker uses up to 25 database connections, so
+count them before you start many.
 
 A process that was only cut off for a moment may wake up while somebody else is finishing its case. That is safe:
 of two processes at the same step, only one can save it. `tests/test_crew.py` kills, freezes and cuts off real processes. ([ADR 11](adr/011-seats-instead-of-heartbeats.md))

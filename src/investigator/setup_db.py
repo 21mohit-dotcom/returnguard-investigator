@@ -43,6 +43,11 @@ def create_roles(url: str, passwords: dict[str, str]) -> None:
                 else "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD {}"
             )
             raw.execute(sql.SQL(what).format(sql.Identifier(role), sql.Literal(password)))
+            if role == WORKER_ROLE:
+                # A process that hangs in the middle of a step holds its case locked. This frees the
+                # case for the others. No step waits for anything outside the database.
+                limit = "ALTER ROLE {} SET idle_in_transaction_session_timeout = '60s'"
+                raw.execute(sql.SQL(limit).format(sql.Identifier(role)))
     engine.dispose()
 
 

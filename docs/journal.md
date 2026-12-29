@@ -30,6 +30,8 @@ decision in five it gets less useful, and accuses no more people.
   Correct for one process, wrong for two.
 - *The new tests failed for a silly reason.* Postgres lists the locks of all its databases, so the test counted the
   Workers of another system on the same server.
+- *A hanging process kept its case locked.* A process that is killed releases its locks. One that hangs in the middle of a step does
+  not. Postgres now ends such a step after a minute.
 
 ## 29 December 2026: a verdict instead of "it could be chance"
 

@@ -88,14 +88,20 @@ def test_a_process_that_was_cut_off_takes_its_seat_again(clean: sa.Engine) -> No
     seat.leave()
 
 
-def halfway(api: Api, case_id: int) -> Callable[[], bool]:
-    return lambda: 1 <= kinds(api.file(case_id)).count("tool_call") <= 2
+def reads(api: Api, case_id: int) -> int:
+    return kinds(api.file(case_id)).count("tool_call")
+
+
+def wait_for_a_read(api: Api, case_id: int) -> None:
+    """Returns just after a step. With a pause before the next one, the process is then asleep."""
+    before = reads(api, case_id)
+    wait_until(lambda: reads(api, case_id) > before)
 
 
 def test_another_worker_takes_over_at_once(api: Api, start: Start) -> None:
-    victim = start(pause=1)
+    victim = start(pause=3)
     case_id = api.send(risk_score=50)
-    wait_until(halfway(api, case_id))
+    wait_for_a_read(api, case_id)
     start()
     victim.kill()
     file = api.wait_for(case_id, "awaiting_approval")
@@ -105,9 +111,9 @@ def test_another_worker_takes_over_at_once(api: Api, start: Start) -> None:
 
 
 def test_a_second_worker_leaves_the_first_ones_work_alone(api: Api, start: Start) -> None:
-    start(pause=0.7)
+    start(pause=3)
     case_id = api.send(risk_score=50)
-    wait_until(halfway(api, case_id))
+    wait_for_a_read(api, case_id)
     start()
     file = api.wait_for(case_id, "awaiting_approval")
     assert "resumed" not in kinds(file)
@@ -117,10 +123,11 @@ def test_a_worker_that_comes_back_from_the_dead_repeats_nothing(
     api: Api, clean: sa.Engine, start: Start
 ) -> None:
     """It hangs, loses its connection, and wakes up when another one has done its work."""
-    undead = start(pause=1)
+    undead = start(pause=3)
     case_id = api.send(risk_score=50)
-    wait_until(halfway(api, case_id))
+    wait_for_a_read(api, case_id)
     start()
+    wait_for_a_read(api, case_id)
     undead.send_signal(signal.SIGSTOP)
     cut_off(clean)
     before = story(api.wait_for(case_id, "awaiting_approval"))
@@ -136,12 +143,13 @@ def test_a_worker_that_comes_back_from_the_dead_repeats_nothing(
 
 
 def test_many_cases_survive_the_loss_of_two_workers_out_of_three(api: Api, start: Start) -> None:
-    victims = [start(pause=0.3), start(pause=0.3)]
+    victims = [start(pause=1), start(pause=1)]
     ids = [api.send(risk_score=50) for _ in range(12)]
-    wait_until(lambda: any(kinds(api.file(i)).count("tool_call") for i in ids))
-    start()
+    wait_until(lambda: any(reads(api, case_id) for case_id in ids))
     for victim in victims:
         victim.kill()
+        victim.wait()
+    start()  # takes the first seat itself, and finds the second one empty
     files = [api.wait_for(case_id, "awaiting_approval") for case_id in ids]
     assert any("resumed" in kinds(file) for file in files)
     for file in files:
