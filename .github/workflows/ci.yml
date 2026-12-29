@@ -58,6 +58,8 @@ jobs:
           - { split: heldout-links, versions: rules-v2 rings-v1 }
           - { split: dev, versions: rules-v2 nemotron-v1 }
           - { split: dev, versions: rules-v2 nemotron-v2 }
+          - { split: heldout-2, versions: rules-v2 nemotron-v2 }
+          - { split: heldout-2, versions: precedents-v1 nemotron-v2 }
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2

@@ -106,9 +106,9 @@ uv run python -m evaluation.rehearsal     # with stand-in answers, no key and no
 ```
 
 On 120 dev cases, `nemotron-v1`, which judges everything, makes 79% right calls against 84% for `rules-v2`, and is
-refused. `nemotron-v2` asks the model only where the rules cannot decide, and makes 91%. It was designed
-with those cases in view, so the unseen `heldout-2` set has to confirm it. A third version runs on your own computer with
-Ollama. The model only weighs the evidence. It has no tools, and code checks its citations and numbers.
+refused. `nemotron-v2` asks the model only where the rules cannot decide. On 120 unseen cases it makes 92% against
+84%, and accuses no honest customer. `precedents-v1` reaches 95% on the same cases without a model, so the model is
+not the first choice. A third version runs on your own computer with Ollama. The model only weighs the evidence. It has no tools, and code checks its citations and numbers.
 Answers are saved, so a run that hits a daily limit goes on the next day.
 [How it works and how to run it](docs/language-model.md)
 
@@ -252,7 +252,7 @@ More: [business goal](docs/business-goal.md) · [context, harness, models, data]
 
 ## What comes next
 
-1. Confirm `nemotron-v2` on the unseen cases. The free plan allows 50 requests a day, so it takes about two days.
+1. Listen to Fineract's events, instead of asking for its records only when a case is open.
 
 ## Licence
 

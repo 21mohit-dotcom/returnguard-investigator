@@ -1,8 +1,9 @@
 # The language-model versions
 
-> **Where it stands on 28 December 2026.** On the 120 dev cases `nemotron-v1` did worse than the rules and was refused.
-> `nemotron-v2` did better and passed the gates, but it was designed with those cases in view. The unseen set
-> `heldout-2` has to confirm it, and that run is not finished. `qwen-v1` has not judged a case yet.
+> **Where it stands on 29 December 2026.** On the 120 dev cases `nemotron-v1` did worse than the rules and was refused.
+> `nemotron-v2` asks the model only about unclear cases. On 120 unseen cases it makes 92% right calls against 84% for the
+> rules, and passes the gates. But `precedents-v1`, which uses no model, does as well on the same cases. `qwen-v1` has
+> not judged a case yet.
 
 | Version | Model | Where it runs | Good for |
 |---|---|---|---|
@@ -43,8 +44,46 @@ outcomes, so it failed.
 It cannot clear a case with a high score, because the only new thing it may have seen there is what the
 customer typed. The prompt is the same, so most answers were already saved.
 
-**What this does not show.** The 91% is optimistic: the division was chosen after looking at these cases. And
-`precedents-v1`, which uses no model at all, is just as much a candidate. The model has to be worth its trouble.
+The 91% was optimistic, because the division was chosen after looking at these cases. So a second set had to confirm it.
+
+## What the unseen cases showed
+
+`heldout-2` was run once, after the prompt and the code had been committed.
+([Full report](../evaluation/results/heldout-2-rules-v2-vs-nemotron-v2.md))
+
+| 120 unseen cases | `rules-v2` | `nemotron-v2` |
+|---|---|---|
+| Right calls | 84% | 92% |
+| Honest customers accused | 0% | 0% |
+| Honest customers questioned | 35% | 24% |
+| Fraud value missed | 0% | 0% |
+| Requests, with the adverse scenarios | none | 53 |
+| Gates that need no live cases | | all passed |
+
+**The gain comes from two kinds of case.** Families that share a phone: 10 of 12 right, against 2. Repeat offenders: 8
+of 8, against 6. On all other kinds both versions do equally well. In hostels, where many people share an
+address, a third of the cases still go wrong.
+
+**What this does not show.** The gain is 8 points, and with 120 cases it could be 3 or 13. The cases come from the same
+generator as the dev cases, so they say nothing about kinds of fraud that nobody thought of.
+
+## Is the model worth its trouble? Not yet
+
+[`precedents-v1`](precedents.md) looks up what humans decided in similar cases, and uses no model. It had never seen
+`heldout-2` either, so both can be compared there. All answers were saved, so it cost no request.
+([Full report](../evaluation/results/heldout-2-precedents-v1-vs-nemotron-v2.md))
+
+| The same 120 unseen cases | `precedents-v1` | `nemotron-v2` |
+|---|---|---|
+| Right calls | 95% | 92% |
+| Honest customers accused | 0% | 0% |
+| Honest customers questioned | 18% | 24% |
+| Fraud value missed | 1% | 0% |
+
+The difference in right calls is within chance (95% interval -7 to +2 points). The precedents get all 12 hostels right,
+the model 8. They are also faster, have no daily limit, and show the reviewer the cases they rely on. So as long as
+there are decided cases to learn from, the model is not the first choice. It remains useful where there are none
+yet, and for reading free text.
 
 ## What happens in one round
 
@@ -101,7 +140,7 @@ human without a judgement. In shadow it counts as missing, not as a failure.
 - An evaluation that runs out stops without a result. Run the same command the next day and it goes on.
 
 `nemotron-v1` needed 153 requests for 120 cases and the adverse scenarios, which took four days on the free tier.
-`nemotron-v2` needed 48.
+`nemotron-v2` needed 48, and 53 for the unseen set.
 
 ## Run it
 
@@ -147,12 +186,12 @@ A provider that speaks the same protocol is one entry in `PROVIDERS` in `llm.py`
 `versions.py`. Another model or another prompt is another version, with its own fingerprint, and has to
 earn its place again.
 
-## The order of the first real comparison
+## The order that was followed
 
 1. Try out and tune on the `dev` cases only.
 2. Commit the prompt and the model.
 3. Run `--split heldout-2` once, whole, and keep the result whatever it is. The script refuses a part of
-   a held-out set.
+   a held-out set. It is used up now: another model or prompt needs a new set.
 
 ## What is missing
 

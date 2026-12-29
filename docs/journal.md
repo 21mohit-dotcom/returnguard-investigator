@@ -2,6 +2,22 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 29 December 2026: the unseen cases confirm the division of work
+
+**Goal.** Find out whether the 91% of `nemotron-v2` was real, or came from looking at the dev cases.
+
+**Result.** 92% right calls on 120 cases that nobody had looked at, against 84% for `rules-v2`. No honest customer
+accused, no fraud missed, all gates passed that need no live cases. The set was run once, with the prompt as committed.
+([Details](language-model.md#what-the-unseen-cases-showed))
+
+**Where the gain comes from.** Almost all of it from families that share a phone, 10 of 12 right against 2. That is what
+the dev cases had suggested. Hostels are still a weak spot for both.
+
+**The uncomfortable question.** Is the model needed at all? `precedents-v1` had not seen this set either, so it was run
+on the same cases: 95% right, without a model. The difference is within chance, but the precedents are free of
+limits and faster. The model is a good idea that a simpler one matches, and the docs now say so.
+([Comparison](language-model.md#is-the-model-worth-its-trouble-not-yet))
+
 ## 28 December 2026: one product, two services
 
 **Goal.** Somebody who comes from ReturnGuard should not feel that they have left it, and should recognise their return.

@@ -78,7 +78,7 @@ someone who knew what kinds of fraud the made-up cases contain, and the held-out
 same generator. A real fraudster would send five transfers of ₹4,000.
 
 **The held-out cases are used up.** They were run once for this decision, after the rules and gates
-had been committed. `heldout-2`, with a new seed, is waiting for the next version.
+had been committed. Each later version got a [set of its own](evaluation.md).
 
 `rules-v1` is still what a new installation starts with. Promoting is a human's decision, also here.
 
