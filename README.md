@@ -91,9 +91,12 @@ Asking for level 3 is refused until humans have agreed with the Worker on 30 sma
 such cases alone, a hidden sample goes to a human, and one mistake takes the level away again.
 [How it works](docs/autonomy.md)
 
-`precedents-v1` looks at how humans closed the ten most similar cases when its rules cannot decide. On 120
-held-out cases it makes 94% right calls against 82% for `rules-v2`.
-[What that proves and what it does not](docs/precedents.md)
+**The best version is `precedents-v3`.** On 600 new made-up cases it makes 82% right calls, against 73% for `rings-v1` and 60%
+for `rules-v2`, and accuses no more honest customers. The rules for this verdict were committed before the test, and they
+refused the candidate before it. [The final test](docs/final-test.md)
+
+It follows links like `rings-v1`, and where that cannot decide, it looks at how humans closed the ten most similar cases.
+[How that works](docs/precedents.md)
 
 `rings-v1` follows links between customers for three steps, and no longer blames people for using the same
 shop's phone as a fraudster. On other held-out cases, with such shops in them, it accuses 4% of honest customers
@@ -107,8 +110,8 @@ uv run python -m evaluation.rehearsal     # with stand-in answers, no key and no
 
 On 120 dev cases, `nemotron-v1`, which judges everything, makes 79% right calls against 84% for `rules-v2`, and is
 refused. `nemotron-v2` asks the model only where the rules cannot decide. On 120 unseen cases it makes 92% against
-84%, and accuses no honest customer. `precedents-v1` reaches 95% on the same cases without a model, so the model is
-not the first choice. A third version runs on your own computer with Ollama. The model only weighs the evidence. It has no tools, and code checks its citations and numbers.
+84%, and accuses no honest customer. But looking up similar cases does as well without a model, so
+the model does not get the job. A third version runs on your own computer with Ollama. The model only weighs the evidence. It has no tools, and code checks its citations and numbers.
 Answers are saved, so a run that hits a daily limit goes on the next day.
 [How it works and how to run it](docs/language-model.md)
 

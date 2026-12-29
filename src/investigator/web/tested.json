@@ -1,5 +1,36 @@
 [
  {
+  "case_set": "final-2",
+  "cases": 600,
+  "unseen": true,
+  "score_only": {
+   "right": 0.6283,
+   "honest_accused": 0.21,
+   "fraud_value_missed": 0.6053,
+   "human_minutes_per_case": 3.0
+  },
+  "versions": {
+   "rings-v1": {
+    "right": 0.7283,
+    "honest_accused": 0.0175,
+    "fraud_value_missed": 0.0059,
+    "human_minutes_per_case": 5.51
+   },
+   "precedents-v3": {
+    "right": 0.82,
+    "honest_accused": 0.0175,
+    "fraud_value_missed": 0.0059,
+    "human_minutes_per_case": 4.77
+   },
+   "rules-v2": {
+    "right": 0.605,
+    "honest_accused": 0.175,
+    "fraud_value_missed": 0.0059,
+    "human_minutes_per_case": 5.65
+   }
+  }
+ },
+ {
   "case_set": "final",
   "cases": 600,
   "unseen": true,

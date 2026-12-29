@@ -8,7 +8,7 @@ One page on what each part does, why it is that way, and what is not there. Link
 flowchart LR
     prompt[Instructions<br/>one file, part of the version] --> build
     records[Records<br/>source, trust level, hash] --> build
-    past[Ten similar closed cases<br/>precedents-v1 only] --> build
+    past[Ten similar closed cases<br/>the precedents versions] --> build
     typed[What the customer typed<br/>kept apart, max 1,000 letters] --> build
     build{Same evidence,<br/>same text} --> judge[Judgement] --> verify[Check citations<br/>and numbers]
 ```

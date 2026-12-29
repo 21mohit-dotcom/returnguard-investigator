@@ -93,6 +93,11 @@ calls against 82%, and questions half as many honest customers. [How it works](p
 `rules-v2` that nobody had seen: it accuses the customers of a shop whose phone a fraudster once used.
 [Results](rings.md)
 
+## The final test
+
+`precedents-v3` joins the second and the third challenger, and is the version to promote. A first attempt, `precedents-v2`, was
+refused by the gate on honest customers. [The rules, both rounds and the verdict](final-test.md)
+
 ## What is missing
 
 - The Worker does not write new versions itself. A person does.

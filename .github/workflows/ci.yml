@@ -61,6 +61,8 @@ jobs:
           - { split: dev-links, versions: rings-v1 precedents-v3 }
           - { split: final, versions: rules-v2 precedents-v2 }
           - { split: final, versions: rings-v1 precedents-v2 }
+          - { split: final-2, versions: rules-v2 precedents-v3 }
+          - { split: final-2, versions: rings-v1 precedents-v3 }
           - { split: heldout-links, versions: rules-v2 rings-v1 }
           - { split: dev, versions: rules-v2 nemotron-v1 }
           - { split: dev, versions: rules-v2 nemotron-v2 }
@@ -71,6 +73,15 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - run: docker compose up --detach --wait db
       - run: uv run --frozen python -m evaluation.compare ${{ matrix.versions }} --split ${{ matrix.split }} --check
+
+  checks:
+    name: The checks for overfitting, underfitting and copies give the committed results
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: docker compose up --detach --wait db
+      - run: uv run --frozen python -m evaluation.checks --check
 
   rehearsal:
     name: The language-model versions, with stand-in answers

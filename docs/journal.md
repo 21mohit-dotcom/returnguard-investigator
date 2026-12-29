@@ -2,6 +2,27 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 29 December 2026: a verdict instead of "it could be chance"
+
+**Goal.** Three versions stood at 84%, 92% and 95%, and the docs said the last two could not be told apart. Decide, and check
+every version for overfitting and underfitting.
+
+**How.** Questions, limits and the decision rule were [committed first](final-test.md), and 600 new cases were made, five times
+as many as before.
+
+**What failed**
+
+- *The version with 95% was the wrong one.* `precedents-v1` had never met shops or long chains. There it accuses 18% of honest
+  customers. The 95% came from test sets that contain only what it already knew.
+- *Its repair was refused too.* `precedents-v2` made 84% right calls against 74%, but accused 12 honest customers instead of 10.
+  Two people is little. But the rule said "no more", and changing a rule after seeing the result makes it worthless.
+- *The first draft of a rule was too strict.* On dev cases, "similar cases never clear a high score" threw away half of the gain.
+
+**What worked.** `precedents-v3`: looking like a fraudster accuses nobody. One more round on 600 new cases, announced as the
+last: 82% against 73%, no more honest customers accused, all checks passed.
+
+**Lesson.** A test set can only show the faults that its cases can trigger. New kinds of case found more than more cases did.
+
 ## 29 December 2026: the unseen cases confirm the division of work
 
 **Goal.** Find out whether the 91% of `nemotron-v2` was real, or came from looking at the dev cases.
@@ -16,7 +37,7 @@ the dev cases had suggested. Hostels are still a weak spot for both.
 **The uncomfortable question.** Is the model needed at all? `precedents-v1` had not seen this set either, so it was run
 on the same cases: 95% right, without a model. The difference is within chance, but the precedents are free of
 limits and faster. The model is a good idea that a simpler one matches, and the docs now say so.
-([Comparison](language-model.md#is-the-model-worth-its-trouble-not-yet))
+([Comparison](language-model.md#is-the-model-worth-its-trouble-no))
 
 ## 28 December 2026: one product, two services
 

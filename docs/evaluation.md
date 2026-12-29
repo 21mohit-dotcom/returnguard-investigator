@@ -32,7 +32,8 @@ is used up. `heldout-2` was run once, for `nemotron-v2`, a
 [language-model version](language-model.md#what-the-unseen-cases-showed), and afterwards for `precedents-v1`,
 which had not seen it either. `heldout-3` was run once, for [`precedents-v1`](precedents.md).
 `dev-links` and `heldout-links` have [three more kinds of case](rings.md) and were made for `rings-v1`. The second
-was run once. `past` holds 360 cases that both versions
+was run once. `final` and `final-2`, with 600 cases each, were run once for the
+[final test](final-test.md) and are used up too. `past` holds 360 cases that both versions
 have behind them in a comparison where one of them learns from the past.
 
 **Keeping the answers away.** The Worker's code does not import the evaluation, its Docker image does

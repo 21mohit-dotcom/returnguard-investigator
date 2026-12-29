@@ -54,4 +54,5 @@ because nobody had thought of a shop's phone. It accused all 14 shop customers h
   crowd rule work. How often real rings look like this is unknown.
 - Five is a guess. A ring that puts more than five accounts on one phone would hide behind this rule, unless
   another rule catches it.
-- `rings-v1` and `precedents-v1` both build on `rules-v2` and have not been combined.
+
+`precedents-v3` combines this version with [past decisions](precedents.md#from-v1-to-v3), and is the [best version](final-test.md).

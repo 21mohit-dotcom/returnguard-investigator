@@ -1,5 +1,8 @@
 # Learning from cases that humans closed
 
+> `precedents-v1`, described here, came first. It was refused later: with kinds of case that its past does not contain, it
+> accuses 18% of honest customers. [`precedents-v3`](#from-v1-to-v3) repairs that and is the [best version](final-test.md).
+
 Every case a human closes becomes a precedent. `precedents-v1` uses them where the rules of `rules-v2`
 cannot decide and would ask the customer: if humans closed all ten of the most similar cases the same
 way, it proposes that. Otherwise it asks, as before. A human still decides.
@@ -51,3 +54,14 @@ wrote that rule.
   settle. Precedents describe what is usual, and a careful fraudster looks usual.
 
 A new installation has no past, so there this version behaves exactly like `rules-v2`.
+
+## From v1 to v3
+
+| Version | What it does | Final test |
+|---|---|---|
+| `precedents-v1` | `rules-v2`, then similar cases | not run: it already failed on the dev cases with shops and long chains |
+| `precedents-v2` | `rings-v1`, then similar cases. They clear nobody with a chain to a confirmed fraudster, or with a high score that nothing explains | refused: 12 of 400 honest customers accused, `rings-v1` 10 |
+| `precedents-v3` | The same, and similar cases accuse nobody without earlier confirmed fraud of their own | passed: 82% right calls against 73% for `rings-v1` |
+
+The lesson: a kind of case that nobody has seen before always looks like something else. So looking similar may help a
+customer, but it is not enough to accuse one.

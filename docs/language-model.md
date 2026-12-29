@@ -2,8 +2,8 @@
 
 > **Where it stands on 29 December 2026.** On the 120 dev cases `nemotron-v1` did worse than the rules and was refused.
 > `nemotron-v2` asks the model only about unclear cases. On 120 unseen cases it makes 92% right calls against 84% for the
-> rules, and passes the gates. But `precedents-v1`, which uses no model, does as well on the same cases. `qwen-v1` has
-> not judged a case yet.
+> rules, and passes the gates. But it did not beat a version without a model, so **the model does not get the job of judging
+> cases** ([final test](final-test.md)). `qwen-v1` has not judged a case yet.
 
 | Version | Model | Where it runs | Good for |
 |---|---|---|---|
@@ -67,7 +67,7 @@ address, a third of the cases still go wrong.
 **What this does not show.** The gain is 8 points, and with 120 cases it could be 3 or 13. The cases come from the same
 generator as the dev cases, so they say nothing about kinds of fraud that nobody thought of.
 
-## Is the model worth its trouble? Not yet
+## Is the model worth its trouble? No
 
 [`precedents-v1`](precedents.md) looks up what humans decided in similar cases, and uses no model. It had never seen
 `heldout-2` either, so both can be compared there. All answers were saved, so it cost no request.
@@ -81,9 +81,11 @@ generator as the dev cases, so they say nothing about kinds of fraud that nobody
 | Fraud value missed | 1% | 0% |
 
 The difference in right calls is within chance (95% interval -7 to +2 points). The precedents get all 12 hostels right,
-the model 8. They are also faster, have no daily limit, and show the reviewer the cases they rely on. So as long as
-there are decided cases to learn from, the model is not the first choice. It remains useful where there are none
-yet, and for reading free text.
+the model 8. They are also faster, have no daily limit, and show the reviewer the cases they rely on. The more complex
+version has to prove that it is better, and the model did not. So it does not judge cases.
+
+`precedents-v1` itself was later refused, because it accuses customers of shops, which its past did not contain. The [final
+test](final-test.md) chose `precedents-v3`, which also uses no model.
 
 ## What happens in one round
 

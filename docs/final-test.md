@@ -1,6 +1,18 @@
 # The final test: which version is the best?
 
-> This page was committed before any case of the `final` set was run. The rules below decide, not the author.
+> **The verdict, 29 December 2026: `precedents-v3` is the version to promote.** The language model does not get the job of judging cases.
+>
+> | Question | Answer |
+> |---|---|
+> | Is `precedents-v3` better than `rules-v2`? | **Yes.** 82% right calls against 60%, honest customers accused 2% against 18% |
+> | Is it better than `rings-v1`? | **Yes.** 82% against 73%, and no more honest customers accused |
+> | Is it free of overfitting, underfitting and copied cases? | **Yes.** It [passes all five checks](../evaluation/results/checks.md) |
+> | Does the language model get the job? | **No.** It did not beat a version without a model |
+>
+> 600 new made-up cases, run once. It took two rounds: the first candidate, `precedents-v2`, was refused.
+> A new installation still starts with `rules-v1`, because promoting is a human's decision.
+
+Everything up to and including "The questions" was committed before any case of the `final` set was run. The rules decide, not the author.
 
 ## Why another test
 
@@ -79,3 +91,32 @@ by this very customer.
 
 It runs once on `final-2`, another 600 new cases, with the same questions and the same limits. If it passes, it is the version to promote.
 If not, that is `rings-v1`, and there is no third round.
+
+## Result of the second round: yes
+
+| 600 new cases (`final-2`) | `rules-v2` | `rings-v1` | `precedents-v3` |
+|---|---|---|---|
+| Right calls | 60% | 73% | **82%** |
+| Honest customers accused | 18% | 2% | 2% |
+| Honest customers questioned | 32% | 36% | 25% |
+| Fraud value missed | 1% | 1% | 1% |
+
+The gain is 22 points over `rules-v2` (95% interval 18 to 25) and 9 over `rings-v1` (7 to 12). All seven gates pass both times.
+([Against rings-v1](../evaluation/results/final-2-rings-v1-vs-precedents-v3.md) ·
+[against rules-v2](../evaluation/results/final-2-rules-v2-vs-precedents-v3.md) ·
+[all checks](../evaluation/results/checks.md))
+
+**The checks also found faults in older versions.** `rules-v2` and `rings-v1` underfit: most families that share a phone are
+questioned for nothing. `precedents-v1` fails on new patterns.
+
+**Why these numbers are lower than 95%.** The new sets have more hard cases: shops, long chains, friends of a ring. The
+percentages of different sets cannot be compared with each other, only versions on the same set.
+
+**What it does not prove**
+
+- The cases are made up, and the author of the versions also wrote the generator. The verdict says which version is better on
+  these cases, not how much real fraud it catches.
+- It took two rounds. Two chances make a lucky pass a little easier, but the lower end of the gain, 7 points, is far from zero.
+- That no more honest customers are accused than by `rings-v1` follows from the design, since similar cases no longer accuse
+  anyone new. The test confirms it.
+- It accuses 7 of 400 honest customers, and still finds only half of the layered rings. The others go to a person.

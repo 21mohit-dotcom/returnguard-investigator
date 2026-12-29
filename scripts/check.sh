@@ -17,4 +17,5 @@ sed -n 's/.*{ split: \(.*\), versions: \(.*\) }/\1 \2/p' .github/workflows/ci.ym
   while read -r split old new; do
     uv run python -m evaluation.compare "$old" "$new" --split "$split" --check </dev/null
   done
+uv run python -m evaluation.checks --check
 echo "All checks passed."
