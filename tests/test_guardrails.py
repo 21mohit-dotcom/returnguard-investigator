@@ -121,6 +121,7 @@ INSERT_ACTION = (
         ("UPDATE releases SET champion = 'rules-v2'", "permission denied"),
         ("INSERT INTO comparisons (report, submitted_by) VALUES ('{}', 'me')", "permission denied"),
         ("UPDATE judgements SET recommendation = 'legit'", "permission denied"),
+        ("UPDATE suggestions SET result = 'nothing_new'", "permission denied"),
         ("UPDATE traces SET detail = '{}'", "permission denied"),
         ("DELETE FROM traces", "permission denied"),
         ("UPDATE evidence SET trust = 'trusted_data'", "permission denied"),

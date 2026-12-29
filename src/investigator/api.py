@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Engine, create_engine, func, select, text
 from sqlalchemy.orm import Session
 
-from investigator import autonomy, dashboard, handoff, intake, outcomes, release, review
+from investigator import autonomy, dashboard, handoff, intake, learned, outcomes, release, review
 from investigator.case_file import CaseNotFoundError
 from investigator.config import api_settings
 from investigator.intake import Enqueue, EventIn
@@ -100,6 +100,7 @@ ReturnId = Annotated[str, Path(pattern=r"^[0-9]{1,9}$")]
 
 @app.exception_handler(CaseNotFoundError)
 @app.exception_handler(review.ApprovalNotFoundError)
+@app.exception_handler(learned.NoSuchSuggestionError)
 def _not_found(_: Request, error: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, 404)
 
@@ -385,6 +386,12 @@ def post_limits(body: LimitsIn, db: Db, who: Owner) -> dict[str, str]:
 def get_versions(db: Db, _: Reviewer) -> dict[str, Any]:
     """Champion, challenger, and how the two compare on live cases."""
     return release.overview(db)
+
+
+@app.get("/versions/{name}/definition")
+def get_definition(name: str, db: Db, _: Reviewer) -> learned.Definition:
+    """A version that the Worker suggested, as a file, to test it on cases with known answers."""
+    return learned.find(db, name)
 
 
 @app.get("/versions/history")

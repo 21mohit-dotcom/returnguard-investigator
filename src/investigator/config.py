@@ -25,6 +25,8 @@ class WorkerSettings(_Settings):
     worker_concurrency: int = 4
     # How often the Worker looks for overdue cases (cron, every minute by default).
     follow_up_cron: str = "* * * * *"
+    # How often it looks for something to learn. It does nothing until enough new cases are closed.
+    learn_cron: str = "* * * * *"
     # The read-only gateway to ReturnGuard and Fineract. Empty: investigate without them.
     gateway_url: str = ""
     # Senders whose cases have more on record behind the gateway. Name only what is connected: a

@@ -243,6 +243,9 @@ tbody th { font-weight: 400; }
 .results tbody th small { display: block; }
 .similar { margin: 8px 0; padding-left: 18px; }
 
+.learned ol { margin: 12px 0 16px; padding: 0; list-style: none; }
+.learned li { padding: 10px 0; border-top: 1px solid var(--line); }
+.learned li p { margin: 2px 0 0; }
 .gates { margin: 10px 0 14px; }
 .gates li { display: grid; grid-template-columns: 72px minmax(0, 2fr) minmax(0, 3fr); gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--line); }
 .result { font-weight: 600; color: var(--genuine); }

@@ -9,6 +9,7 @@ approvals        a human's answer to a proposal
 entity_links     which customers used which device, address or payout account
 worker_settings  kill switch and autonomy level; every change is a new row
 releases         which Worker version is in force and which one shadows it; also append-only
+suggestions      better versions of itself that the Worker found in closed cases
 comparisons      measured results of a challenger against the champion
 judgements       what each version made of each case, including the one that only watches
 case_vectors     what a case looked like, as numbers, to find similar ones
@@ -227,6 +228,27 @@ class Comparison(Base):
     report: Mapped[dict[str, Any]]
     submitted_by: Mapped[str] = mapped_column(String(64))
     submitted_at: Mapped[datetime] = _now()
+
+
+class Suggestion(Base):
+    """One look at the closed cases, and what the Worker learned from it (learned.py)."""
+
+    __tablename__ = "suggestions"
+    __table_args__ = (
+        CheckConstraint("result IN ('suggested','not_confirmed','nothing_new')", name="result"),
+        CheckConstraint(
+            "(result = 'suggested') = (lessons IS NOT NULL)", name="only_a_suggestion_has_lessons"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)  # its version is called learned-<id>
+    base: Mapped[str] = mapped_column(String(48))
+    base_fingerprint: Mapped[str] = mapped_column(String(16))
+    closed_cases: Mapped[int]
+    result: Mapped[str] = mapped_column(String(16))
+    lessons: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+    detail: Mapped[dict[str, Any]]
+    looked_at: Mapped[datetime] = _now()
 
 
 class Judgement(Base):

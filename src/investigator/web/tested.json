@@ -207,6 +207,12 @@
     "honest_accused": 0.175,
     "fraud_value_missed": 0.0,
     "human_minutes_per_case": 5.67
+   },
+   "learned-1": {
+    "right": 0.675,
+    "honest_accused": 0.05,
+    "fraud_value_missed": 0.0,
+    "human_minutes_per_case": 5.87
    }
   }
  },

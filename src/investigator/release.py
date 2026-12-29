@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, insert, select, text
 from sqlalchemy.orm import Session, aliased
 
+from investigator import learned
 from investigator.autonomy import Gate, step_down
 from investigator.case_file import current_release
 from investigator.models import Case, Comparison, Judgement, Release
@@ -198,6 +199,7 @@ def _lost(kind: Kind) -> int:
 def _one_at_a_time(session: Session) -> Release:
     """Two people changing versions at the same moment must not build on the same old state."""
     session.execute(text("SELECT pg_advisory_xact_lock(hashtext('releases'))"))
+    learned.load(session)
     return current_release(session)
 
 
@@ -232,6 +234,7 @@ def submit_comparison(session: Session, report: Report, reviewer: str) -> int:
 
 def check_gates(session: Session, comparison_id: int, min_live_cases: int) -> list[Gate]:
     """The gates as they stand now. Raises if the comparison is not about the present versions."""
+    learned.load(session)
     now = current_release(session)
     comparison = session.get(Comparison, comparison_id)
     if comparison is None:
@@ -300,6 +303,7 @@ def roll_back(session: Session, reviewer: str, reason: str) -> str:
 
 
 def overview(session: Session) -> dict[str, Any]:
+    learned.load(session)
     now = current_release(session)
     live = None
     if now.challenger in VERSIONS and now.champion in VERSIONS:
@@ -310,6 +314,7 @@ def overview(session: Session) -> dict[str, Any]:
         "challenger": now.challenger,
         "live": live,
         "latest_comparison": comparisons,
+        "learning": learned.overview(session),
         "versions": [
             {"name": v.name, "description": v.description, "fingerprint": v.fingerprint}
             for v in VERSIONS.values()

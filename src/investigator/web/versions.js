@@ -34,6 +34,7 @@ export async function show(main) {
   }
   draw(main, "head", [now.champion, now.challenger], () => pair(now, history));
   draw(main, "live", now.live, () => live(now));
+  draw(main, "learning", now.learning, () => learned(now.learning));
   draw(main, "gates", [now.champion, now.challenger, comparison?.id, gates, problem], () =>
     earnIt(now, comparison, gates, problem),
   );
@@ -80,6 +81,56 @@ function pair(now, history) {
   ];
 }
 
+// What a lesson changes, and the verdict of the people it was learned from.
+const CHANGES = {
+  "fraud>ask_customer": ["Ask the customer instead of accusing them", "genuine"],
+  "ask_customer>legit": ["Call it genuine instead of asking the customer", "genuine"],
+  "legit>ask_customer": ["Ask the customer instead of calling it genuine", "fraud"],
+};
+
+function learned(learning) {
+  const found = learning.suggestion;
+  return el(
+    "section",
+    { class: "learned" },
+    el("h2", {}, "What it learned from your decisions"),
+    found
+      ? [
+          el("p", {}, `The Worker compared its own judgement with how people closed cases, and suggests a better version of itself: ${found.version}.`),
+          el("ol", {}, found.lessons.map(lesson)),
+          found.on_trial
+            ? el("p", { class: "by" }, "It is on trial now.")
+            : el("button", { type: "button", class: "primary", onclick: () => ask("Why do you want to try it?", (reason) => post("/versions/challenger", { version: found.version, reason })) }, `Put ${found.version} on trial`),
+          el("p", { class: "by" }, "A trial has no effect on any case. The Worker cannot start one, and it can never learn to accuse somebody."),
+        ]
+      : el("p", {}, nothingYet(learning)),
+  );
+}
+
+function lesson(l) {
+  const [change, outcome] = CHANGES[`${l.instead_of}>${l.say}`];
+  return el(
+    "li",
+    {},
+    el("b", {}, change),
+    el("p", {}, `When ${l.when.join(", and ")}.`),
+    el(
+      "p",
+      { class: "by" },
+      `People closed all ${l.older + l.newer} such cases as ${outcome}. For example `,
+      l.examples.slice(0, 3).flatMap((id, i) => [i ? ", " : "", el("a", { href: `#/case/${id}` }, `case ${id}`)]),
+      ".",
+    ),
+  );
+}
+
+function nothingYet({ closed, needed, last_look: last }) {
+  if (closed < needed) return `It looks for something to learn once people have closed ${needed} cases. So far they have closed ${closed}.`;
+  if (!last) return "It is about to look at the closed cases for the first time.";
+  if (last.result === "not_confirmed") return `On ${day(last.at)} it had an idea, but newer cases contradicted it, so it dropped the idea.`;
+  return `On ${day(last.at)} it looked at ${last.cases} closed cases and found nothing new.`;
+}
+
 function live(now) {
   if (!now.live) return null;
   const l = now.live;
@@ -103,7 +154,9 @@ function earnIt(now, comparison, gates, problem) {
       {},
       el("h2", {}, "Not measured yet"),
       el("p", {}, `Nobody has submitted a comparison of ${now.champion} and ${now.challenger}, so it cannot be promoted. To make one:`),
-      el("code", {}, `uv run python -m evaluation.compare ${now.champion} ${now.challenger}`),
+      el("code", {}, `uv run python -m evaluation.compare ${now.champion} ${now.challenger}${now.challenger.startsWith("learned-") ? ` --learned ${now.challenger}.json` : ""}`),
+      now.challenger.startsWith("learned-") &&
+        el("p", {}, el("button", { type: "button", class: "quiet", onclick: () => download(now.challenger) }, `Download ${now.challenger}.json`)),
     );
   const { report } = comparison;
   const failed = gates?.filter((g) => !g.passed).length;
@@ -146,6 +199,13 @@ function earnIt(now, comparison, gates, problem) {
           ],
     ),
   ];
+}
+
+async function download(version) {
+  const text = JSON.stringify(await get(`/versions/${version}/definition`), null, 2);
+  const href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  el("a", { href, download: `${version}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
 function past(history) {

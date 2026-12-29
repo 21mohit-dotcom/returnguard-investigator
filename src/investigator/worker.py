@@ -20,7 +20,7 @@ from dbos import DBOS, DBOSClient, DBOSConfig, SQLAlchemyDatasource
 from sqlalchemy import insert, or_, select
 from sqlalchemy.orm import Session
 
-from investigator import llm, policy, sources
+from investigator import learned, llm, policy, sources
 from investigator.assessment import Assessment, Item, Recommendation, verify_claims
 from investigator.case_file import (
     FOLLOW_UP,
@@ -72,6 +72,7 @@ def start(case_id: int, round_: int) -> Plan | None:
     case = lock_case(session, case_id)
     if case.round != round_ or case.state not in (CaseState.NEW, CaseState.INVESTIGATING):
         return None  # a human has dealt with it since it was queued
+    learned.load(session)
     release = current_release(session)
     if case.state == CaseState.NEW:
         me = _me(release.champion)
@@ -399,6 +400,7 @@ def chase(case_id: int, now: datetime) -> None:
     if case.follow_up_at is None or case.follow_up_at > now:
         return  # someone answered in the meantime
     me = _champion()
+    learned.load(session)
     version = VERSIONS.get(me.name)
     reminders = version.max_customer_reminders if version else 0
     if case.state == CaseState.INVESTIGATING:
@@ -425,6 +427,19 @@ def follow_up(now: datetime, _context: Any) -> None:
             log.exception("Following up on case %s failed", case_id)
 
 
+# ---------- learning ----------
+
+
+@db.transaction
+def look_for_lessons() -> int | None:
+    return learned.look_for_lessons(_session())
+
+
+@DBOS.workflow(name="learn")
+def learn(_now: datetime, _context: Any) -> None:
+    look_for_lessons()
+
+
 # ---------- the process ----------
 
 
@@ -445,6 +460,8 @@ def _note_interrupted_cases() -> None:
 
 
 def launch() -> None:
+    with Session(db.engine) as session:
+        learned.load(session)  # an interrupted case may have been started by one of these
     _note_interrupted_cases()
     config: DBOSConfig = {
         "name": APP_NAME,
@@ -465,7 +482,8 @@ def launch() -> None:
                 "schedule_name": "follow-up",
                 "workflow_fn": follow_up,
                 "schedule": settings.follow_up_cron,
-            }
+            },
+            {"schedule_name": "learn", "workflow_fn": learn, "schedule": settings.learn_cron},
         ]
     )
 

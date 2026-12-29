@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
-from investigator import autonomy, handoff
+from investigator import autonomy, handoff, learned
 from investigator.case_file import current_limits, current_release
 from investigator.models import (
     Action,
@@ -59,6 +59,7 @@ def work(session: Session) -> dict[str, Any]:
     evidence = _latest_evidence(session, [row[0] for row in rows if row[0].state not in CLOSED])
     original = handoff.original_amounts(session, [row[0].id for row in rows])
     limits = current_limits(session)
+    learned.load(session)
     release = current_release(session)
     champion = VERSIONS.get(release.champion)
     last_seen = select(func.max(Trace.created_at)).where(Trace.actor == Actor.WORKER)

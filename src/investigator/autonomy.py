@@ -16,6 +16,7 @@ from decimal import Decimal
 from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
+from investigator import learned
 from investigator.case_file import (
     Who,
     current_limits,
@@ -48,6 +49,7 @@ def gates(session: Session, up_to_inr: Decimal, needed: int) -> list[Gate]:
     Only verdicts by humans count, and only on cases that this version, as its code is now, called
     legitimate. Being right about fraud does not show that it can be trusted to let things go.
     """
+    learned.load(session)
     release = current_release(session)
     version = VERSIONS.get(release.champion)
     verdicts = session.scalars(

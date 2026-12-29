@@ -8,6 +8,9 @@ A language model may stop answering halfway, because free requests are used up. 
 are saved in evaluation/answers: run the same command again later, and it goes on from there.
 --cases 10 tries out only the first ten cases, and saves no report.
 
+With `--learned FILE` it also knows the version in that file, which the Worker suggested itself.
+Either evaluation.learning wrote the file, or it comes from GET /versions/learned-1/definition.
+
 With `--submit URL` it runs nothing. It sends the saved report to a running system, where a human
 can use it to promote the challenger.
 """
@@ -31,6 +34,7 @@ from evaluation.run import (
     run_version,
 )
 from evaluation.scoring import Scored, by_kind, difference, join, summarise
+from investigator.learned import Definition, register
 from investigator.release import Gain, Kind, LiveRecord, Measured, Report, gates
 from investigator.versions import VERSIONS
 
@@ -128,6 +132,10 @@ def to_markdown(report: Report) -> str:
     )
 
 
+def load_learned(path: Path) -> None:
+    register(Definition.model_validate_json(path.read_text(encoding="utf-8")))
+
+
 def submit(report: Report, url: str, key: str) -> None:
     reply = httpx.post(
         f"{url.rstrip('/')}/versions/comparisons",
@@ -140,14 +148,20 @@ def submit(report: Report, url: str, key: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("champion", choices=list(VERSIONS), nargs="?", default=BASELINE)
-    parser.add_argument("challenger", choices=list(VERSIONS), nargs="?", default="rules-v2")
+    parser.add_argument("champion", nargs="?", default=BASELINE)
+    parser.add_argument("challenger", nargs="?", default="rules-v2")
+    parser.add_argument("--learned", type=Path, metavar="FILE")
     parser.add_argument("--split", choices=list(SEEDS), default="dev")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--cases", type=int, metavar="N", help="try out the first N cases")
     parser.add_argument("--submit", metavar="URL")
     parser.add_argument("--reviewer-key", default="local-reviewer-key")
     options = parser.parse_args()
+    if options.learned:
+        load_learned(options.learned)
+    for version in (options.champion, options.challenger):
+        if version not in VERSIONS:
+            parser.error(f"There is no version '{version}'. Known: {', '.join(VERSIONS)}.")
 
     name = f"{options.split}-{options.champion}-vs-{options.challenger}.json"
     path: Path = RESULTS / name

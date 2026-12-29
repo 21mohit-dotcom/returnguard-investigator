@@ -6,6 +6,7 @@ Permissions live in policy.py and the database, and are the same for all of them
 
 Which version is in force is not decided here. A human decides, and the database remembers.
 To add a version, add one entry to VERSIONS. Never edit one that has been in force: add a new one.
+The Worker can suggest versions too. learned.py adds those from the database.
 """
 
 import hashlib
@@ -54,6 +55,7 @@ class Version:
     max_customer_reminders: int = 1
     model: Model | None = None
     builds_on: tuple[ModuleType, ...] = ()  # judgements of other versions that this one calls
+    made_from: str = ""  # for a version that is data and not code, see learned.py
 
     def __post_init__(self) -> None:
         for name in self.reads:
@@ -79,6 +81,8 @@ class Version:
                 for file in sorted(files, key=lambda f: Path(f).name)
             ),
         ]
+        if self.made_from:
+            parts.append(self.made_from)
         return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
 

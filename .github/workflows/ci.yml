@@ -64,6 +64,7 @@ jobs:
           - { split: final-2, versions: rules-v2 precedents-v3 }
           - { split: final-2, versions: rings-v1 precedents-v3 }
           - { split: heldout-links, versions: rules-v2 rings-v1 }
+          - { split: dev-links, versions: rules-v2 learned-1 --learned evaluation/learned/rules-v2.json }
           - { split: dev, versions: rules-v2 nemotron-v1 }
           - { split: dev, versions: rules-v2 nemotron-v2 }
           - { split: heldout-2, versions: rules-v2 nemotron-v2 }
@@ -73,6 +74,27 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - run: docker compose up --detach --wait db
       - run: uv run --frozen python -m evaluation.compare ${{ matrix.versions }} --split ${{ matrix.split }} --check
+
+  learning:
+    name: The Worker learns the same lessons again
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        version: [rules-v2, precedents-v3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: docker compose up --detach --wait db
+      - run: uv run --frozen python -m evaluation.learning ${{ matrix.version }} --check
+
+  reviewers:
+    name: Wrong reviewers do the committed amount of damage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: docker compose up --detach --wait db
+      - run: uv run --frozen python -m evaluation.reviewers --check
 
   checks:
     name: The checks for overfitting, underfitting and copies give the committed results
@@ -103,6 +125,7 @@ jobs:
       - run: uv run --frozen python scripts/check_network.py
       - run: uv run --frozen python scripts/demo_versions.py
       - run: uv run --frozen python scripts/demo_autonomy.py
+      - run: uv run --frozen python scripts/demo_learning.py
       - if: failure()
         run: docker compose logs
 

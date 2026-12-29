@@ -1,0 +1,33 @@
+{
+  "name": "learned-1",
+  "base": "rules-v2",
+  "base_fingerprint": "2c177dfbb9025c8d",
+  "lessons": [
+    {
+      "when": [
+        {
+          "what": "people_device",
+          "at_least": 6,
+          "at_most": null
+        }
+      ],
+      "instead_of": "fraud",
+      "say": "ask_customer",
+      "older": 22,
+      "newer": 12
+    },
+    {
+      "when": [
+        {
+          "what": "earlier_events",
+          "at_least": 1,
+          "at_most": null
+        }
+      ],
+      "instead_of": "ask_customer",
+      "say": "legit",
+      "older": 12,
+      "newer": 10
+    }
+  ]
+}

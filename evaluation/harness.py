@@ -39,7 +39,8 @@ from evaluation.generate import EvalCase, Truth, past_time  # noqa: E402
 from evaluation.scoring import Outcome  # noqa: E402
 from investigator import api  # noqa: E402
 from investigator.config import OwnerSettings  # noqa: E402
-from investigator.models import Case, EntityLink, Event, Release  # noqa: E402
+from investigator.learned import Definition  # noqa: E402
+from investigator.models import Case, EntityLink, Event, Release, Suggestion  # noqa: E402
 from investigator.setup_db import setup  # noqa: E402
 from investigator.versions import VERSIONS  # noqa: E402
 
@@ -73,6 +74,20 @@ class System:
         setup(OwnerSettings())
         self.owner = sa.create_engine(OwnerSettings().owner_database_url)
         with self.owner.begin() as connection:
+            for known in VERSIONS.values():
+                if known.made_from:  # a version that the Worker suggested, see evaluation.learning
+                    definition = Definition.model_validate_json(known.made_from)
+                    connection.execute(
+                        sa.insert(Suggestion).values(
+                            id=int(known.name.removeprefix("learned-")),
+                            base=definition.base,
+                            base_fingerprint=definition.base_fingerprint,
+                            closed_cases=0,
+                            result="suggested",
+                            lessons=[x.model_dump(mode="json") for x in definition.lessons],
+                            detail={},
+                        )
+                    )
             connection.execute(
                 sa.insert(Release).values(
                     champion=version,
