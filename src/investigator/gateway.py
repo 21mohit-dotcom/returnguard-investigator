@@ -17,13 +17,15 @@ from typing import Annotated, Any
 import httpx2 as httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import AwareDatetime, BaseModel
 
 from investigator.config import GatewaySettings
 from investigator.intake import EventIn
 from investigator.sources import ReturnRecord, TransferRecord
+from investigator.transfer_score import score
 
 log = logging.getLogger("investigator.gateway")
+WITHDRAWAL_PREFIX = "withdrawal-"  # for a transfer without a receipt number
 CUSTOMER_PREFIX = "rg-"  # ReturnGuard numbers its customers 1, 2, 3; keep them apart from others
 _SAFE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _PAGE_SIZE = 50
@@ -169,13 +171,49 @@ class Fineract:
             account = self._get(f"/savingsaccounts/{summary['id']}", associations="transactions")
             if account is None:
                 continue
-            transfers = [t for t in account.get("transactions", []) if t["withdrawal"]]
+            transfers = _transfers(account)
             for transfer in transfers:
-                if _payment(transfer).get("receiptNumber") == transaction_id:
+                if _transfer_id(transfer) == transaction_id:
                     return _transfer_record(
                         customer_id, transaction_id, client, account, transfer, transfers
                     )
         return None
+
+    def reported(self, account_id: int, withdrawal_id: int, at: datetime) -> EventIn | None:
+        """The event for a withdrawal that Fineract has announced. None: nothing to look into."""
+        account = self._get(f"/savingsaccounts/{account_id}", associations="transactions")
+        if account is None:
+            return None
+        client_id, transfers = account["clientId"], _transfers(account)
+        transfer = next((t for t in transfers if t["id"] == withdrawal_id), None)
+        if transfer is None or transfer["reversed"]:
+            return None
+        client = self._get(f"/clients/{client_id}")
+        if client is None or not client.get("externalId"):
+            raise ValueError(f"The owner of account {account_id} has no external id.")
+        customer_id, transaction_id = client["externalId"], _transfer_id(transfer)
+        record = _transfer_record(customer_id, transaction_id, client, account, transfer, transfers)
+        risk_score, reasons = score(record)
+        return EventIn(
+            source="agent_transfers",
+            event_id=f"fineract-{WITHDRAWAL_PREFIX}{withdrawal_id}",
+            transaction_id=transaction_id,
+            customer_id=customer_id,
+            exposure_inr=record.amount_inr,
+            risk_score=risk_score,
+            reasons=reasons,
+            payout_account=_payment(transfer).get("accountNumber") or None,
+            occurred_at=at,
+        )
+
+
+def _transfers(account: dict[str, Any]) -> list[dict[str, Any]]:
+    return [t for t in account.get("transactions", []) if t["withdrawal"]]
+
+
+def _transfer_id(transfer: dict[str, Any]) -> str:
+    receipt: str = _payment(transfer).get("receiptNumber") or ""
+    return receipt or f"{WITHDRAWAL_PREFIX}{transfer['id']}"
 
 
 def _transfer_record(
@@ -266,6 +304,10 @@ class HeldReply(BaseModel):
     held: EventIn | None
 
 
+class ReportedReply(BaseModel):
+    event: EventIn | None
+
+
 class TransferReply(BaseModel):
     record: TransferRecord | None
 
@@ -301,3 +343,13 @@ def get_transfer(
     customer_id: str, transaction_id: str, source: Annotated[Fineract, Depends(fineract)]
 ) -> TransferReply:
     return TransferReply(record=source.transfer_record(customer_id, transaction_id))
+
+
+@app.get("/fineract/reported", dependencies=[Depends(caller)])
+def get_reported_transfer(
+    account_id: int,
+    withdrawal_id: int,
+    at: AwareDatetime,
+    source: Annotated[Fineract, Depends(fineract)],
+) -> ReportedReply:
+    return ReportedReply(event=source.reported(account_id, withdrawal_id, at))

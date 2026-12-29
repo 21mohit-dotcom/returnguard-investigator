@@ -48,8 +48,7 @@ wrote that rule.
 
 - The past and the test come from the same generator, so the past fits the test better than it ever would
   in real life.
-- The made-up reviewers are always right. Ten out of ten limits the damage of a few wrong decisions, but
-  this has not been measured.
+- The made-up reviewers are always right. What happens if they are not is [below](#when-reviewers-are-wrong).
 - It got one `unlucky` case less right than rules-v2: it called a case legitimate that the records cannot
   settle. Precedents describe what is usual, and a careful fraudster looks usual.
 
@@ -65,3 +64,22 @@ A new installation has no past, so there this version behaves exactly like `rule
 
 The lesson: a kind of case that nobody has seen before always looks like something else. So looking similar may help a
 customer, but it is not enough to accuse one.
+
+## When reviewers are wrong
+
+A Worker that learns from people also learns their mistakes. So `precedents-v3` was run again on the 600 cases of `final-2`, with a
+past in which some decisions are wrong. ([Results](../evaluation/results/reviewers.md))
+
+| Reviewers in the past | Right calls | Honest customers accused | Fraud value missed |
+|---|---|---|---|
+| Always right | 82% | 1.8% | 0.6% |
+| Wrong in 10% of cases | 76% | 1.8% | 0.6% |
+| Wrong in 20% | 76% | 1.8% | 0.6% |
+| Wave half of the fraud through | 80% | 1.8% | 0.6% |
+| `rings-v1`, which does not learn | 73% | 1.8% | 0.6% |
+
+It gets less useful, and not more dangerous. Ten similar cases have to agree, so one wrong decision among them means that the Worker
+asks instead. In the worst case it falls back towards the rules.
+
+The mistakes here are random. Someone who always waves the same kind of fraud through could still teach the Worker that this
+kind is harmless.

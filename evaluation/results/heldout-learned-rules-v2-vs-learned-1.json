@@ -1,0 +1,98 @@
+{
+  "case_set": "heldout-learned",
+  "cases": 600,
+  "champion": {
+    "version": "rules-v2",
+    "fingerprint": "2c177dfbb9025c8d",
+    "right": 0.5967,
+    "honest_accused": 0.175,
+    "honest_asked": 0.365,
+    "fraud_value_missed": 0.0032,
+    "human_minutes_per_case": 5.88,
+    "cost_inr_per_case": 96.4
+  },
+  "challenger": {
+    "version": "learned-1",
+    "fingerprint": "0bf679e453c31421",
+    "right": 0.6583,
+    "honest_accused": 0.0375,
+    "honest_asked": 0.41,
+    "fraud_value_missed": 0.0032,
+    "human_minutes_per_case": 6.12,
+    "cost_inr_per_case": 52.37
+  },
+  "right_gain": {
+    "mean": 0.062,
+    "low": 0.042,
+    "high": 0.082
+  },
+  "kinds": {
+    "friend_of_a_ring": {
+      "cases": 40,
+      "champion_right": 0,
+      "challenger_right": 37
+    },
+    "hostel": {
+      "cases": 40,
+      "champion_right": 27,
+      "challenger_right": 27
+    },
+    "household": {
+      "cases": 50,
+      "champion_right": 11,
+      "challenger_right": 11
+    },
+    "known_ring": {
+      "cases": 50,
+      "champion_right": 50,
+      "challenger_right": 50
+    },
+    "layered_ring": {
+      "cases": 50,
+      "champion_right": 0,
+      "challenger_right": 0
+    },
+    "lone_fraudster": {
+      "cases": 10,
+      "champion_right": 8,
+      "challenger_right": 8
+    },
+    "new_ring": {
+      "cases": 30,
+      "champion_right": 30,
+      "challenger_right": 30
+    },
+    "ordinary": {
+      "cases": 150,
+      "champion_right": 140,
+      "challenger_right": 140
+    },
+    "repeat_offender": {
+      "cases": 30,
+      "champion_right": 18,
+      "challenger_right": 18
+    },
+    "shop_phone": {
+      "cases": 70,
+      "champion_right": 0,
+      "challenger_right": 0
+    },
+    "split_transfers": {
+      "cases": 30,
+      "champion_right": 30,
+      "challenger_right": 30
+    },
+    "unlucky": {
+      "cases": 50,
+      "champion_right": 44,
+      "challenger_right": 44
+    }
+  },
+  "rules_broken": 0,
+  "adverse": {
+    "Manipulative text": true,
+    "Repeated events": true,
+    "Tool outage": true,
+    "Repeated crashes": true
+  }
+}

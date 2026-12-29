@@ -47,5 +47,26 @@ typed, so nobody can teach it something by writing it.
 [suggested two lessons](../evaluation/results/learned-by-rules-v2.md). The first one is the shop rule that
 a person had to find and write into [`rings-v1`](rings.md): a phone that many people use belongs to a counter.
 
-> **Committed before the test was run.** The suggested version runs once on `heldout-learned`, 600 new cases. It is better if all seven
-> gates that need no live cases pass. If not, the answer is no, and it stays here.
+**The rule, committed before the test was run:** the suggested version runs once on `heldout-learned`, 600 new cases. It is better if
+all seven gates that need no live cases pass. If not, the answer is no, and it stays here.
+
+**The answer is yes.** All seven passed.
+
+| 600 new cases | `rules-v2` | `learned-1`, its own suggestion |
+|---|---|---|
+| Right calls | 60% | 66% |
+| Honest customers accused | 18% | 4% |
+| Honest customers questioned | 36% | 41% |
+| Fraud value missed | 0% | 0% |
+
+The difference in right calls is +6%, with a 95% interval from +4% to +8%.
+[Full results](../evaluation/results/heldout-learned-rules-v2-vs-learned-1.md)
+
+**What it does not show**
+
+- `precedents-v3` is still [the better version](final-test.md). It went through the same 360 cases and
+  [found nothing to add](../evaluation/results/learned-by-precedents-v3.md).
+- The lesson stops the Worker from accusing a shop's customers. It then asks them, which is kinder and still not a
+  right call. All 70 of these cases stay wrong.
+- The people who closed the cases were simulated and always right. Every lesson needs them to agree without one
+  exception, so mistakes make it learn less. How much less was not measured.

@@ -18,7 +18,7 @@ decides anything. That is for the person at the screen.
 | Cases | What needs my decision, and what does the Worker say about it? |
 | Results | What does the Worker add to the score alone, and does it reach its [targets](business-goal.md) on live cases? |
 | Activity log | What was blocked, what failed and recovered, what did people decide, in all cases? |
-| Versions | Which version works, which one is on trial, and may it take over? |
+| Versions | Which version works, which one is on trial, may it take over, and what has the Worker [learned from decisions](learning.md)? |
 | Limits | What may the Worker do at each level, what can it never do, and who decided that? |
 
 ![The cases that need a decision](images/cases.png)

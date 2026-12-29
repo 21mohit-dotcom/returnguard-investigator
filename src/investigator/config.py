@@ -23,6 +23,8 @@ class WorkerSettings(_Settings):
     )
     # How many cases one Worker process investigates at the same time.
     worker_concurrency: int = 4
+    # How often it checks whether another Worker process has died and left work behind.
+    look_after_seconds: float = 5
     # How often the Worker looks for overdue cases (cron, every minute by default).
     follow_up_cron: str = "* * * * *"
     # How often it looks for something to learn. It does nothing until enough new cases are closed.
@@ -80,6 +82,18 @@ class FeedSettings(_Settings):
     feed_batch: int = 10
     # How often to look for a return that a reviewer has asked for.
     feed_request_seconds: float = 3
+
+
+class StreamSettings(_Settings):
+    gateway_url: str = "http://localhost:8011"
+    gateway_key: str = "local-gateway-key"
+    gateway_timeout_seconds: float = 70
+    api_url: str = "http://localhost:8010"
+    event_api_key: str = "local-event-key"
+    kafka_servers: str = "localhost:9094"
+    kafka_topic: str = "fineract-events"
+    fineract_tenant: str = "default"
+    stream_retry_seconds: float = 5
 
 
 class ApiSettings(_Settings):

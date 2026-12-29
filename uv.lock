@@ -110,6 +110,20 @@ wheels = [
 ]
 
 [[package]]
+name = "confluent-kafka"
+version = "2.16.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/23/bd/292fda1e0c21ff9b1223646ed73d0ec9133bf2d192927da15ccfbbc0fd22/confluent_kafka-2.16.2.tar.gz", hash = "sha256:18e15d76d1e43fb80c4574dc0ecb7aa5f7e6cfb72de6ef8340ca02f81fbd7b89", size = 453761, upload-time = "2026-11-18T05:00:45.758Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5a/d6/e8212584d46718fb10621c8fc890365d8c9f8be3f58d2e85c8f46973c9d1/confluent_kafka-2.16.2-cp312-cp312-macosx_10_9_x86_64.whl", hash = "sha256:6183e0e6edae78f7aaa6d02b29c6043e8259ba04a389e7e00d7a66028d8cb561", size = 4533144, upload-time = "2026-11-18T04:59:35.773Z" },
+    { url = "https://files.pythonhosted.org/packages/82/f0/27f99b1d57cbcb63752a6df13a2067e31a7d4baea02e1653862d13c14e99/confluent_kafka-2.16.2-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:9d047e8689754922d192687dc9ac2901992fde411ccd96a890e9ac940652eecd", size = 4502179, upload-time = "2026-11-18T04:59:37.205Z" },
+    { url = "https://files.pythonhosted.org/packages/5a/8b/52c03fe78dc25230057900860bc3d4c404245d00b11bccef88273430f427/confluent_kafka-2.16.2-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:27784bfe54fa5c2b5eb1a2214f8ec8462e15ec21dda7bf69c67b3d77621c9b19", size = 5152127, upload-time = "2026-11-18T04:59:38.851Z" },
+    { url = "https://files.pythonhosted.org/packages/16/54/898f219d89be74e7f7b7111cfb71dfa4641bf481665e3b240a56ec045875/confluent_kafka-2.16.2-cp312-cp312-manylinux_2_28_s390x.whl", hash = "sha256:ef03fbce43e4c6b66ca9395bd077645d219e41a125abc1c70079b049c6bb3305", size = 6118478, upload-time = "2026-11-18T04:59:40.396Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/bf/787b155457daba2f1b0430d30ee8f24b21479559a065b93531216600472c/confluent_kafka-2.16.2-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:ecbbe58ddc8a1c9cbcdb1db33ba2d8865c539f2fd8ffd2668900672b8df0aca8", size = 4963493, upload-time = "2026-11-18T04:59:42Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/b2/76d3a7439fb382a7a4c3ec90af579b0ff3ccf4630c21284ad10af04fa937/confluent_kafka-2.16.2-cp312-cp312-win_amd64.whl", hash = "sha256:62e4f21e05340b10bb36fbf10e2a5ebc068a60de8cbe66739ba8d6b543b88ba3", size = 4710293, upload-time = "2026-11-18T04:59:43.413Z" },
+]
+
+[[package]]
 name = "coverage"
 version = "7.18.0"
 source = { registry = "https://pypi.org/simple" }
@@ -179,6 +193,23 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/af/d7/01905eb5767d515e69ba920cb0d498ec5d7d496840b16a6a9619caa042a2/fastapi-0.168.5.tar.gz", hash = "sha256:7d3b4f4377ac398b9e5ccb4bce7aa51f59151b871c6589cb09d5f6ec13e49706", size = 574327, upload-time = "2026-12-25T15:27:15.002Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/53/a8/a3e5c64bf73a47ed5dcaebffa8f870e141cb764cc77315a99f88cf3e2962/fastapi-0.168.5-py3-none-any.whl", hash = "sha256:2abdef5085a70245d5e87ba742ef791abf14417879a9cd4471192712b967df64", size = 167103, upload-time = "2026-12-25T15:27:13.228Z" },
+]
+
+[[package]]
+name = "fastavro"
+version = "1.15.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/4c/5f/bbe49a8ae9ab11063328cadf1632eb8e67277e75719ea4ee9f6224b0e25a/fastavro-1.15.0.tar.gz", hash = "sha256:10e0541cabdcce2f6a95aeb7fd8cf9227bd529d763a7d94aca755b61d0fda6e8", size = 1219637, upload-time = "2026-12-29T01:44:13.765Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0d/57/e7ed40cd9e1773e5da9b7aae7006f1604c2681956dff016a7fcbc3776cea/fastavro-1.15.0-cp312-cp312-macosx_10_13_universal2.whl", hash = "sha256:36e58128083075b2b3da507f4ba26a389cc5fbe1eff75b4b4b1feace9964765d", size = 1125457, upload-time = "2026-12-29T01:44:33.975Z" },
+    { url = "https://files.pythonhosted.org/packages/dc/78/5f4d0d6475be2fe71ff26e005931954838fbce82be3175a5aaec5949551b/fastavro-1.15.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:7f748ae2283d212f4fb373e9e244fdb96e36722664eb38c80fcbd6427b262c16", size = 3814312, upload-time = "2026-12-29T01:44:37.978Z" },
+    { url = "https://files.pythonhosted.org/packages/21/4d/2b954a3ea0d5b6b0ff86883f8c7c7c81ccee0849320d51323d569ff6c99a/fastavro-1.15.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0c0627ee5fcfee06648d5270955386616727c46e578c0996d2fc6e996c77bb2f", size = 3921653, upload-time = "2026-12-29T01:44:40.203Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/e4/e3756873c959f1ae2c42e11c316fa70b391086ea1f3dfb51df6b53ae535f/fastavro-1.15.0-cp312-cp312-manylinux_2_31_riscv64.manylinux_2_39_riscv64.whl", hash = "sha256:bc5ae06e10dd488d83cd47ed4e661ddcb53aec20fbfcb06770f0cd6081f90b5e", size = 3419742, upload-time = "2026-12-29T01:44:36.117Z" },
+    { url = "https://files.pythonhosted.org/packages/2f/33/328ad51f9468cbc1f69ff782f5f5a53edf9c1f4edb1a81e21a33fc387a2e/fastavro-1.15.0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:fb834e58adb51986a2f1ff6ee40d3a9d0a8edba76b079da9e5ec7125d3a3e513", size = 3715639, upload-time = "2026-12-29T01:44:42.438Z" },
+    { url = "https://files.pythonhosted.org/packages/92/97/83a3797b8072d00c8b8189917dc86f1d3c53c3f2fa5fb4eec19b3666621e/fastavro-1.15.0-cp312-cp312-musllinux_1_2_riscv64.whl", hash = "sha256:10ab54493333a60393ed8332aa148d297bbbda536d2706564ceec82a10a3d27b", size = 3409336, upload-time = "2026-12-29T01:44:44.637Z" },
+    { url = "https://files.pythonhosted.org/packages/69/1e/49cc373d0e6dfdbd0fb7f162419563b8c2ad1bbd4e1daabf1a4e547eec88/fastavro-1.15.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:64884ed5f1810c93190b4f2b0bfadf4822a55ff9ec642c3b27a084831b613eb8", size = 3870076, upload-time = "2026-12-29T01:44:46.994Z" },
+    { url = "https://files.pythonhosted.org/packages/7e/f9/67802580ca7bb444956698fd8fc92c0225688cc7b31dec9b44fe5b401482/fastavro-1.15.0-cp312-cp312-win_amd64.whl", hash = "sha256:9f09b50a6300d79f188acd4f7b8f55d758b96fc1ca0fa733e21dbcf4e971aa2a", size = 492950, upload-time = "2026-12-29T01:44:48.327Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/ef/6c55084e8ca137446a88d55e8cf02afa786b21289af0eaa08180cad51607/fastavro-1.15.0-cp312-cp312-win_arm64.whl", hash = "sha256:645aeaf11a09c9ddf258c9c5f86c8875c436ab9dccbe22b5a88855cb4a8b03fb", size = 453495, upload-time = "2026-12-29T01:44:49.372Z" },
 ]
 
 [[package]]
@@ -585,8 +616,10 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "confluent-kafka" },
     { name = "dbos" },
     { name = "fastapi" },
+    { name = "fastavro" },
     { name = "httpx2" },
     { name = "pgvector" },
     { name = "psycopg", extra = ["binary"] },
@@ -607,8 +640,10 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.14" },
+    { name = "confluent-kafka", specifier = ">=2.12" },
     { name = "dbos", specifier = ">=3.9,<4" },
     { name = "fastapi", specifier = ">=0.115" },
+    { name = "fastavro", specifier = ">=1.10" },
     { name = "httpx2", specifier = ">=2.18.0" },
     { name = "pgvector", specifier = ">=0.5.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },

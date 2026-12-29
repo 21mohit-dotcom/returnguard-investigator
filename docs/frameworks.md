@@ -45,7 +45,8 @@ the versions listed at the end. Nothing here was installed.
 
 - **Skills that rewrite themselves.** Useful for a personal assistant. In risk work, a Worker that changed how
   it judges overnight could no longer explain yesterday's decision. Ours learns from
-  [closed cases](precedents.md), as data a reviewer can open.
+  [closed cases](precedents.md), as data a reviewer can open. It can also [suggest a version of itself](learning.md), and then a
+  person decides, after the same tests as for every other version.
 - **A shell, a browser and plugins.** Each is a way around every other limit.
 - **Several agents.** One case takes a handful of short reads. Splitting it would add messages that can be
   lost or misread, and no speed. The second opinion that does help, the challenger, is a second judgement of

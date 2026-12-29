@@ -190,6 +190,9 @@ def main() -> None:
         product = seed_product(http)
         for customer_id in CUSTOMERS:
             seed_customer(http, product, customer_id)
+        # Announce withdrawals from now on. Fineract announces nothing by default.
+        announce = {"SavingsWithdrawalBusinessEvent": True}
+        send(http, "PUT", "/externalevents/configuration", externalEventConfigurations=announce)
     check_reader_cannot_write()
     print(f"Fineract has {len(CUSTOMERS)} made-up customers and a read-only user.")
 

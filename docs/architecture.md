@@ -8,6 +8,8 @@ flowchart LR
     payments[Payment system] -->|event| api
     guard[ReturnGuard] -->|read only| gateway[gateway.py<br/>holds the logins]
     bank[Apache Fineract] -->|read only| gateway
+    bank -->|announces every transfer| kafka[(Kafka)] --> stream[stream.py] -->|event| api
+    gateway -->|the transfer, with a score| stream
     gateway -->|held returns| feed[feed.py] -->|event| api
     gateway -->|one record| flow
     customer[Customer reply] --> api
@@ -72,6 +74,14 @@ Every step of an investigation is one Postgres transaction. That same transactio
 checkpoint for the step. So a step and the record that it is finished cannot disagree. A restarted
 Worker skips the steps that have a checkpoint and continues with the next.
 
+**Several Workers at once.** `docker compose up --detach --scale worker=3` starts three. They share one queue, and each case goes to one
+of them. Every process holds a numbered seat, a lock in Postgres that lasts as long as its connection. When it
+dies, the lock is gone at once, and within five seconds another process sees the empty seat and finishes its cases. If a whole computer
+disappears without a goodbye, Postgres needs about 25 seconds to notice.
+
+A process that was only cut off for a moment may wake up while somebody else is finishing its case. That is safe:
+of two processes at the same step, only one can save it. `tests/test_crew.py` kills, freezes and cuts off real processes. ([ADR 11](adr/011-seats-instead-of-heartbeats.md))
+
 A question to ReturnGuard or Fineract cannot share that transaction, so it is a step of its own
 between two transactions. The first checks the policy and says what to ask. The second checks the
 policy again and stores the answer. A crash in between means the question is asked again, which is
@@ -105,5 +115,6 @@ these limits sit outside the assessment.
 | `releases`, `comparisons` | which version is in force, and the measurements behind it | read |
 | `judgements` | what the champion and the challenger made of each case | read, add |
 | `case_vectors` | each case as numbers, to find [similar ones](precedents.md) | read, add |
+| `suggestions` | [versions that the Worker suggests](learning.md), with their lessons | read, add |
 | `quality_checks` | [which clearances a human checks](autonomy.md), and the result | count what is waiting |
 | `traces` | everything that happened | read; add as itself |

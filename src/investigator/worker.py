@@ -2,7 +2,8 @@
 
 DBOS makes the investigation durable. Each step below is one Postgres transaction that also saves
 DBOS's own checkpoint, so a step has either fully happened or not happened at all. After a crash,
-the workflow restarts, skips the saved steps and carries on from the next one.
+the workflow restarts, skips the saved steps and carries on from the next one. Several of these
+processes can run at once, and then another one takes over at once: see crew.py.
 
 The Worker never sits waiting for a person. An investigation ends when it asks a question, and
 the answer queues a new round. `follow_up` looks for cases nobody answered.
@@ -20,7 +21,7 @@ from dbos import DBOS, DBOSClient, DBOSConfig, SQLAlchemyDatasource
 from sqlalchemy import insert, or_, select
 from sqlalchemy.orm import Session
 
-from investigator import learned, llm, policy, sources
+from investigator import crew, learned, llm, policy, sources
 from investigator.assessment import Assessment, Item, Recommendation, verify_claims
 from investigator.case_file import (
     FOLLOW_UP,
@@ -446,31 +447,63 @@ def learn(_now: datetime, _context: Any) -> None:
 @db.transaction
 def note_restart(case_id: int) -> None:
     session = _session()
-    detail = {"reason": "The last Worker process stopped in the middle of this case."}
+    detail = {"reason": "A Worker process stopped in the middle of this case."}
     record(session, lock_case(session, case_id), _champion(), "resumed", detail)
 
 
-def _note_interrupted_cases() -> None:
-    """Make recovery visible in the trace. DBOS itself does the recovering, in DBOS.launch()."""
-    client = DBOSClient(system_database_url=settings.worker_database_url, application_name=APP_NAME)
-    for workflow in client.list_workflows(status="PENDING", name=WORKFLOW):
-        if workflow.input is not None:
-            note_restart(workflow.input["args"][0])
-    client.destroy()
-
-
-def launch() -> None:
+def _note_interrupted_cases(client: DBOSClient, executors: list[str]) -> None:
+    """Make recovery visible in the trace. DBOS itself does the recovering."""
     with Session(db.engine) as session:
         learned.load(session)  # an interrupted case may have been started by one of these
-    _note_interrupted_cases()
+    for workflow in client.list_workflows(status="PENDING", name=WORKFLOW, executor_id=executors):
+        if workflow.input is not None:
+            note_restart(workflow.input["args"][0])
+
+
+def _take_over(client: DBOSClient, executors: list[str]) -> None:
+    _note_interrupted_cases(client, executors)
+    log.warning("Taking over the work of %s, which stopped.", ", ".join(executors))
+    DBOS.recover_workflows(executors)
+
+
+class Running:
+    """What launch() starts besides DBOS, so that shut_down() can end it."""
+
+    def __init__(self, stop: threading.Event) -> None:
+        self.stop = stop
+        self.seat = crew.Seat(settings.worker_database_url)
+        self.client = DBOSClient(
+            system_database_url=settings.worker_database_url, application_name=APP_NAME
+        )
+        self.lookout = threading.Thread(target=self._look_after, daemon=True)
+
+    def _unfinished(self) -> set[str]:
+        pending = self.client.list_workflows(status="PENDING", load_input=False)
+        return {w.executor_id for w in pending if w.executor_id}
+
+    def _look_after(self) -> None:
+        crew.look_after(
+            self.seat,
+            self._unfinished,
+            lambda executors: _take_over(self.client, executors),
+            self.stop,
+            settings.look_after_seconds,
+        )
+
+
+def launch(stop: threading.Event) -> Running:
+    running = Running(stop)
+    me = crew.name(running.seat.number)
+    _note_interrupted_cases(running.client, [me])
     config: DBOSConfig = {
         "name": APP_NAME,
         "system_database_url": settings.worker_database_url,
         "run_migrations": False,
-        # Recovery picks up unfinished work of the SAME executor and version, so both are fixed.
-        # By default DBOS derives the version from the source code, and then deploying a bug fix
-        # would strand every case in progress.
-        "executor_id": "worker-1",
+        # A process that starts carries on with what the last one in this seat has left behind.
+        "executor_id": me,
+        # Only work of the same version is picked up, so it is fixed. By default DBOS derives the
+        # version from the source code, and then deploying a bug fix would strand every case in
+        # progress.
         "application_version": WORKFLOW_VERSION,
     }
     DBOS(config=config)
@@ -487,16 +520,27 @@ def launch() -> None:
         ]
     )
 
+    running.lookout.start()
+    return running
+
+
+def shut_down(running: Running) -> None:
+    running.stop.set()
+    running.lookout.join()
+    DBOS.destroy()
+    running.client.destroy()
+    running.seat.leave()
+
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
-    launch()
+    running = launch(stop)
     log.info("The Worker is ready. Versions it contains: %s.", ", ".join(VERSIONS))
     stop.wait()
-    DBOS.destroy()
+    shut_down(running)
 
 
 if __name__ == "__main__":

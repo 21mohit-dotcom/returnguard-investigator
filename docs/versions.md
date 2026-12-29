@@ -100,7 +100,8 @@ refused by the gate on honest customers. [The rules, both rounds and the verdict
 
 ## What is missing
 
-- The Worker does not write new versions itself. A person does.
+- The Worker can [suggest a version of itself](learning.md), but only by adding small, fixed kinds of rules. New ideas still
+  come from a person.
 - A challenger can only watch cases that the champion can read. If a source is down, neither judges.
 - Reviewers see the champion's proposal before they decide, so their verdicts lean towards it.
 - The fingerprint covers a version's judgement and its read tools, not the code all versions share.

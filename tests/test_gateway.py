@@ -6,6 +6,7 @@ transactions removed. scripts/demo_sources.py checks the same things against run
 
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -175,6 +176,43 @@ def test_nothing_is_ever_written_to_either_system(guard: Upstream, bank: Upstrea
     assert writes == [("POST", "/auth/login")]
 
 
+def test_an_announced_withdrawal_becomes_an_event(bank: Upstream) -> None:
+    bank.answers["/clients/3"] = bank.answers["/clients/external-id/agent-ravi"]
+    at = datetime(2026, 12, 24, 9, 30, tzinfo=UTC)
+    event = Fineract(SETTINGS, bank).reported(3, 10, at)
+    assert event is not None
+    assert (event.event_id, event.transaction_id) == ("fineract-withdrawal-10", "TRF-2003")
+    assert (event.customer_id, event.exposure_inr) == ("agent-ravi", Decimal("9500.00"))
+    assert (event.payout_account, event.occurred_at) == ("new-payee-3", at)
+    assert event.risk_score == 75
+    assert event.reasons == [
+        "the customer joined 2 days before",
+        "2 other transfers on the same day",
+        "the first transfer to this payee",
+    ]
+
+
+def test_an_announced_withdrawal_that_is_gone_or_reversed_is_no_event(bank: Upstream) -> None:
+    source = Fineract(SETTINGS, bank)
+    at = datetime(2026, 12, 24, tzinfo=UTC)
+    assert source.reported(3, 999, at) is None
+    assert source.reported(999, 10, at) is None
+    for transaction in bank.answers["/savingsaccounts/3"]["transactions"]:
+        transaction["reversed"] = True
+    assert source.reported(3, 10, at) is None
+
+
+def test_a_withdrawal_without_a_receipt_can_still_be_found(bank: Upstream) -> None:
+    bank.answers["/clients/3"] = bank.answers["/clients/external-id/agent-ravi"]
+    for transaction in bank.answers["/savingsaccounts/3"]["transactions"]:
+        transaction["paymentDetailData"] = None
+    source = Fineract(SETTINGS, bank)
+    event = source.reported(3, 10, datetime(2026, 12, 24, tzinfo=UTC))
+    assert event is not None
+    assert event.transaction_id == "withdrawal-10"
+    assert source.transfer_record("agent-ravi", event.transaction_id) is not None
+
+
 # ---------- over HTTP ----------
 
 
@@ -188,6 +226,7 @@ def http(guard: Upstream, bank: Upstream) -> Any:
 
 RETURN = "/returnguard/return?transaction_id=8137"
 HELD = "/returnguard/held/8137"
+REPORTED = "/fineract/reported?account_id=3&withdrawal_id=10&at=2026-12-24T09:30:00Z"
 TRANSFER = "/fineract/transfer?customer_id=agent-ravi&transaction_id=TRF-2003"
 
 
@@ -222,7 +261,7 @@ def test_a_broken_source_is_never_reported_as_no_record(
     broken = httpx.MockTransport(answer)
     gateway.app.dependency_overrides[gateway.fineract] = lambda: Fineract(SETTINGS, broken)
     gateway.app.dependency_overrides[gateway.returnguard] = lambda: ReturnGuard(SETTINGS, broken)
-    for path in (RETURN, TRANSFER, HELD):
+    for path in (RETURN, TRANSFER, HELD, REPORTED):
         assert http.get(path, headers=KEY).status_code == 502
 
 

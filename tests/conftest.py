@@ -2,6 +2,7 @@
 database, investigator_test, which is emptied before every test."""
 
 import os
+import threading
 import time
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -168,13 +169,12 @@ def api(clean: sa.Engine) -> Api:
 
 @pytest.fixture(scope="session")
 def _worker(database: sa.Engine) -> Iterator[None]:
-    from dbos import DBOS
 
     from investigator import worker
 
-    worker.launch()
+    running = worker.launch(threading.Event())
     yield
-    DBOS.destroy()
+    worker.shut_down(running)
 
 
 @pytest.fixture

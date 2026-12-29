@@ -174,7 +174,7 @@ def _imports(module: str) -> set[str]:
 def test_the_worker_does_not_load_the_human_side() -> None:
     loaded = _imports("worker")
     assert {"executor", "policy"} <= loaded
-    assert not loaded & {"review", "api", "setup_db", "gateway", "feed", "release"}
+    assert not loaded & {"review", "api", "setup_db", "gateway", "feed", "stream", "release"}
 
 
 def test_worker_settings_hold_no_human_secrets() -> None:

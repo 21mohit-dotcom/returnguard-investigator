@@ -13,7 +13,7 @@ ReturnGuard gives a transaction a risk score, and this Worker finds out what is 
 > measured against the current one, and need a human to be promoted. It learns from cases that humans
 > closed, and can earn the right to clear small cases alone. A language model that judges
 > everything did worse than the rules. One that judges only what the rules leave open did better on the test cases it was
-> built with, and is now being measured on unseen ones.
+> built with, and did no better on unseen ones than looking up similar past cases, so no model is needed.
 > See [what comes next](#what-comes-next).
 
 ## What the Worker can never do
@@ -57,6 +57,13 @@ docker compose kill worker
 docker compose start worker
 ```
 
+With several Workers nothing has to be started again. Another one takes over
+([how](docs/architecture.md#why-a-crash-loses-nothing)):
+
+```bash
+docker compose up --detach --scale worker=3
+```
+
 ## Watch it work
 
 ![The cases that need a decision](docs/images/cases.png)
@@ -90,6 +97,14 @@ uv run python scripts/demo_autonomy.py
 Asking for level 3 is refused until humans have agreed with the Worker on 30 small cases. Then it clears
 such cases alone, a hidden sample goes to a human, and one mistake takes the level away again.
 [How it works](docs/autonomy.md)
+
+```bash
+uv run python scripts/demo_learning.py
+```
+
+The Worker looks through closed cases for its own mistakes and suggests a version of itself, in one sentence per lesson. On 600 new
+cases the suggestion for `rules-v2` accuses 4% of honest customers against 18%. It still has to pass every gate, and a human
+promotes it. It can never learn to accuse somebody. [How it works](docs/learning.md)
 
 **The best version is `precedents-v3`.** On 600 new made-up cases it makes 82% right calls, against 73% for `rings-v1` and 60%
 for `rules-v2`, and accuses no more honest customers. The rules for this verdict were committed before the test, and they
@@ -130,7 +145,10 @@ With a real Apache Fineract too, which needs about 2 GB of memory and a minute o
 docker compose -f docker-compose.yml -f docker-compose.returnguard.yml -f docker-compose.fineract.yml up --build --detach
 uv run python scripts/seed_fineract.py    # waits for Fineract, then adds made-up customers
 uv run python scripts/demo_sources.py
+uv run python scripts/demo_stream.py      # a transfer that only Fineract knows about becomes a case
 ```
+
+Fineract announces every transfer itself, through Kafka. [How that works](docs/fineract.md)
 
 **Starting from ReturnGuard.** Every held return has a fixed address here:
 `http://localhost:8010/returnguard/<return id>`. It opens the investigation, or offers to start one at
@@ -149,7 +167,8 @@ uv run pytest
 ```
 
 The tests use their own database, `investigator_test`. They include killing a real Worker process
-before and after each of its seven commits, and checking that nothing is lost or repeated.
+before and after each of its seven commits, killing or freezing some of several Workers, and checking that nothing is lost
+or repeated.
 The gateway is tested with recorded answers from the real ReturnGuard and Fineract.
 
 ## How good is it?
@@ -223,6 +242,8 @@ A human sets the level with `POST /limits`. Every change is kept with a name and
 | `sources.py` | what the Worker may learn from other systems |
 | `gateway.py` | the read-only gateway to ReturnGuard and Fineract |
 | `feed.py` | brings in returns that ReturnGuard has put on hold |
+| `stream.py`, `transfer_score.py` | hears of transfers from Fineract, and scores them |
+| `crew.py` | several Worker processes, and taking over from one that died |
 | `versions.py`, `patterns.py` | every version of the Worker, and the judgement of the second one |
 | `llm.py` | asks a language model, saves answers, respects free limits |
 | `model_judge.py`, `prompts/` | what a model gets to see, and what its answer may lead to |
@@ -251,11 +272,10 @@ More: [business goal](docs/business-goal.md) · [context, harness, models, data]
 - The evaluation runs without ReturnGuard and Fineract, so it does not show yet what they add.
 - The rules use records from ReturnGuard and Fineract to find conflicts and confirmed fraud. They do
   not yet judge patterns in them. A reviewer sees those in the evidence.
-- Recovery assumes one Worker process. Several would each need their own executor id.
 
 ## What comes next
 
-1. Listen to Fineract's events, instead of asking for its records only when a case is open.
+1. Different rights for different reviewers: who decides cases, who changes limits, who promotes a version.
 
 ## Licence
 

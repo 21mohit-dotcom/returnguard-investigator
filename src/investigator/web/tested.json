@@ -118,6 +118,31 @@
   }
  },
  {
+  "case_set": "heldout-learned",
+  "cases": 600,
+  "unseen": true,
+  "score_only": {
+   "right": 0.625,
+   "honest_accused": 0.2375,
+   "fraud_value_missed": 0.624,
+   "human_minutes_per_case": 3.0
+  },
+  "versions": {
+   "rules-v2": {
+    "right": 0.5967,
+    "honest_accused": 0.175,
+    "fraud_value_missed": 0.0032,
+    "human_minutes_per_case": 5.88
+   },
+   "learned-1": {
+    "right": 0.6583,
+    "honest_accused": 0.0375,
+    "fraud_value_missed": 0.0032,
+    "human_minutes_per_case": 6.12
+   }
+  }
+ },
+ {
   "case_set": "heldout-links",
   "cases": 120,
   "unseen": true,

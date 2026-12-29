@@ -2,6 +2,35 @@
 
 What was tried, what failed, and why things changed. Newest first.
 
+## 29 December 2026: it learns, it listens, and it survives losing a colleague
+
+**Goal.** Close the gaps that weighed most: the Worker could not improve by itself, had to be told about every transfer, and
+existed only once.
+
+**It suggests a version of itself** ([how](learning.md)). On 600 new cases its suggestion accuses 4% of honest customers against 18%.
+
+- *One lesson was not enough.* The first design allowed one per suggestion. It made fewer accusations, but not one more right call, so
+  the gates refused it. Now up to three go together.
+- *It asked forever.* "Ask instead of accusing" still held after the customer had answered, so it asked again and again.
+  Only a run through the whole system showed it. After an answer, a person now decides.
+
+**Wrong reviewers** ([numbers](precedents.md#when-reviewers-are-wrong)). The worry was that it would learn to harm. With one wrong
+decision in five it gets less useful, and accuses no more people.
+
+**It listens to Fineract** ([how](fineract.md#fineract-announces-every-transfer-itself)).
+
+- *The first real message could not be read.* The schema was right, but Java's Avro puts 10 bytes in front of the data, and
+  Fineract's documentation does not mention them. A made-up test message would have hidden this, so the test uses a recorded one.
+- *Asking instead of believing.* The message contains amount and payee. Using them would have been shorter, but then everyone who can
+  write to Kafka could invent a transfer.
+
+**Several Workers** ([why this way](adr/011-seats-instead-of-heartbeats.md)).
+
+- *A second Worker would have called the first one dead.* At its start, the Worker marked all unfinished cases as interrupted.
+  Correct for one process, wrong for two.
+- *The new tests failed for a silly reason.* Postgres lists the locks of all its databases, so the test counted the
+  Workers of another system on the same server.
+
 ## 29 December 2026: a verdict instead of "it could be chance"
 
 **Goal.** Three versions stood at 84%, 92% and 95%, and the docs said the last two could not be told apart. Decide, and check

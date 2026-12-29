@@ -7,8 +7,10 @@ requires-python = ">=3.12,<3.13"
 license = "Apache-2.0"
 dependencies = [
     "alembic>=1.14",
+    "confluent-kafka>=2.12",
     "dbos>=3.9,<4",
     "fastapi>=0.115",
+    "fastavro>=1.10",
     "httpx2>=2.18.0",
     "pgvector>=0.5.1",
     "psycopg[binary]>=3.2",

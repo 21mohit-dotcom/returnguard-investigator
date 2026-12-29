@@ -31,6 +31,7 @@ flowchart LR
 | Permissions | A policy table in Python, and again as rights in Postgres | `test_policy.py`, `test_guardrails.py` |
 | Human approval | The Worker can ask for one and has no right to write the answer | `test_guardrails.py` |
 | Saved state | Each step and its checkpoint are one commit | `test_crash_recovery.py` |
+| Several Workers | A numbered seat for each process, held by its database connection. Whoever finds an empty seat with unfinished work takes over | `test_crew.py` |
 | Doing things once | Events by sender and id, actions by a key made from their content | `test_investigation.py` |
 | Failure | Retries, then a human, with the reason. Never a guess | `test_sources.py` |
 | Stopping | A kill switch that is read before every call | `test_investigation.py` |

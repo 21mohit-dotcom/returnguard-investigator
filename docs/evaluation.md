@@ -34,7 +34,8 @@ which had not seen it either. `heldout-3` was run once, for [`precedents-v1`](pr
 `dev-links` and `heldout-links` have [three more kinds of case](rings.md) and were made for `rings-v1`. The second
 was run once. `final` and `final-2`, with 600 cases each, were run once for the
 [final test](final-test.md) and are used up too. `past` holds 360 cases that both versions
-have behind them in a comparison where one of them learns from the past.
+have behind them in a comparison where one of them learns from the past. `experience` holds the 360 cases from which the Worker
+[learns its own lessons](learning.md), and `heldout-learned`, 600 cases, was run once to test them.
 
 **Keeping the answers away.** The Worker's code does not import the evaluation, its Docker image does
 not contain it, and a test checks that the cases do not reveal the kind. The files are frozen: a test

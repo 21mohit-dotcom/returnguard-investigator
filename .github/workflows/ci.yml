@@ -65,6 +65,7 @@ jobs:
           - { split: final-2, versions: rings-v1 precedents-v3 }
           - { split: heldout-links, versions: rules-v2 rings-v1 }
           - { split: dev-links, versions: rules-v2 learned-1 --learned evaluation/learned/rules-v2.json }
+          - { split: heldout-learned, versions: rules-v2 learned-1 --learned evaluation/learned/rules-v2.json }
           - { split: dev, versions: rules-v2 nemotron-v1 }
           - { split: dev, versions: rules-v2 nemotron-v2 }
           - { split: heldout-2, versions: rules-v2 nemotron-v2 }
@@ -142,5 +143,12 @@ jobs:
       - run: docker compose up --build --detach
       - run: uv run --frozen python scripts/seed_fineract.py
       - run: uv run --frozen python scripts/demo_sources.py --fineract-only
+      - run: uv run --frozen python scripts/demo_stream.py
+      - name: A transfer made while the listener is down still becomes a case
+        run: |
+          docker compose stop stream
+          uv run --frozen python scripts/demo_stream.py --receipt TRF-7001 --only-send
+          docker compose start stream
+          uv run --frozen python scripts/demo_stream.py --receipt TRF-7001 --only-wait
       - if: failure()
         run: docker compose logs
