@@ -52,40 +52,52 @@ def seats(database: sa.Engine) -> int:
         return int(connection.scalar(sa.text(f"SELECT count(*) {HELD}")) or 0)
 
 
-def test_seats_are_numbered_and_freed_when_a_process_is_gone(clean: sa.Engine) -> None:
-    url = worker_settings().worker_database_url
-    first, second, third = Seat(url), Seat(url), Seat(url)
+@pytest.fixture
+def sit_down(clean: sa.Engine) -> Iterator[Callable[[], Seat]]:
+    taken: list[Seat] = []
+
+    def one() -> Seat:
+        taken.append(Seat(worker_settings().worker_database_url))
+        return taken[-1]
+
+    yield one
+    for seat in taken:
+        seat.leave()
+
+
+def test_seats_are_numbered_and_freed(sit_down: Callable[[], Seat]) -> None:
+    first, second, third = sit_down(), sit_down(), sit_down()
     assert [s.number for s in (first, second, third)] == [1, 2, 3]
     second.leave()
     with first.empty_seats({"worker-1", "worker-2", "worker-3"}) as empty:
         assert empty == ["worker-2"]
-        late = Seat(url)
+        late = sit_down()
         assert late.number == 4, "a seat stays reserved while its work is being taken over"
-        late.leave()
-    replacement = Seat(url)
-    assert replacement.number == 2
-    for seat in (first, third, replacement):
-        seat.leave()
+    assert sit_down().number == 2
 
 
 def cut_off(database: sa.Engine) -> None:
     """Break the connection that holds seat 1, like a network failure."""
-    query = f"SELECT pg_terminate_backend(pid) {HELD} AND objid = 1"
+    mine = f"{HELD} AND objid = 1"
     with database.connect() as connection:
-        connection.execute(sa.text(query))
+        connection.execute(sa.text(f"SELECT pg_terminate_backend(pid) {mine}"))
+
+        def gone() -> bool:
+            return not connection.scalar(sa.text(f"SELECT count(*) {mine}"))
+
+        wait_until(gone)
 
 
-def test_a_process_that_was_cut_off_takes_its_seat_again(clean: sa.Engine) -> None:
-    url = worker_settings().worker_database_url
-    seat = Seat(url)
+def test_a_process_that_was_cut_off_takes_its_seat_again(
+    clean: sa.Engine, sit_down: Callable[[], Seat]
+) -> None:
+    seat = sit_down()
     cut_off(clean)
     assert seat.still_mine()
     cut_off(clean)
-    thief = Seat(url)
+    thief = sit_down()
     assert thief.number == 1
     assert not seat.still_mine()
-    thief.leave()
-    seat.leave()
 
 
 def reads(api: Api, case_id: int) -> int:

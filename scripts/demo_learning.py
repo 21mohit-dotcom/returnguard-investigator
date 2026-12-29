@@ -76,7 +76,8 @@ def main() -> None:
         "/versions/promote",
         json={"comparison_id": len(comparisons) + 1, "reason": "It looks good."},
     )
-    print(f"  {reply.status_code} {reply.json()['detail']}")
+    print(f"  Refused ({reply.status_code}): {reply.json()['detail']}")
+    print("  It has to be measured on cases with known answers first, and pass ten gates.")
 
 
 if __name__ == "__main__":

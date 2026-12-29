@@ -76,6 +76,9 @@ class Seat:
         return self._lock(self.number)
 
     def leave(self) -> None:
+        """Free at once. Postgres needs a moment to see that a connection is closed."""
+        if not self._connection.closed and not self._connection.invalidated:
+            self._unlock(self.number)
         self._connection.close()
         self._engine.dispose()
 
